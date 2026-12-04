@@ -3,12 +3,9 @@
     <!-- Sidebar -->
     <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0">
       <!-- Logo & Env -->
-      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+      <div class="p-4 border-b border-slate-800 flex flex-col items-start gap-2">
         <router-link to="/admin" class="flex items-center gap-2 text-white font-bold text-lg">
-          <div class="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-white">
-            <ShieldCheck class="w-5 h-5" />
-          </div>
-          <span>langxang Admin</span>
+          <BrandLogo compact dark />
         </router-link>
         <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-sky-950 text-sky-400 border border-sky-800">
           {{ appEnv }}
@@ -120,8 +117,8 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import BrandLogo from '@/components/common/BrandLogo.vue'
 import {
-  ShieldCheck,
   LayoutDashboard,
   Package,
   Users,

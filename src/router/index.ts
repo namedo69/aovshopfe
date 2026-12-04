@@ -90,7 +90,8 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   // Cập nhật title trình duyệt
-  const appName = import.meta.env.VITE_APP_NAME || 'langxang.shop'
+  const configuredName = import.meta.env.VITE_APP_NAME?.trim()
+  const appName = !configuredName || configuredName.toLowerCase() === 'langxang.shop' ? 'TLTTool.com' : configuredName
   document.title = to.meta.title ? `${to.meta.title} — ${appName}` : appName
 
   // Kiểm tra guest only

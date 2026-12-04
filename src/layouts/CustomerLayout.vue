@@ -10,16 +10,11 @@
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <!-- Logo -->
         <router-link to="/" class="flex items-center gap-2 group">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-sky-400 flex items-center justify-center text-white shadow-md shadow-sky-500/20 group-hover:scale-105 transition-transform">
-            <Sparkles class="w-5 h-5" />
-          </div>
-          <div>
-            <span class="text-xl font-bold bg-gradient-to-r from-sky-600 to-blue-600 bg-clip-text text-transparent">langxang.shop</span>
-          </div>
+          <BrandLogo />
         </router-link>
 
         <!-- Navigation Links -->
-        <nav class="hidden md:flex items-center gap-6">
+        <nav class="hidden lg:flex items-center gap-5">
           <router-link to="/products" class="text-slate-600 hover:text-sky-600 font-medium transition-colors" active-class="text-sky-600 font-semibold">
             Gói dịch vụ
           </router-link>
@@ -138,7 +133,7 @@
           </template>
         </div>
       </div>
-      <nav class="md:hidden flex gap-4 overflow-x-auto px-4 py-2 border-t border-sky-100 text-xs font-semibold whitespace-nowrap" aria-label="Dịch vụ">
+      <nav class="lg:hidden flex gap-4 overflow-x-auto px-4 py-2 border-t border-sky-100 text-xs font-semibold whitespace-nowrap" aria-label="Dịch vụ">
         <router-link to="/products" class="text-slate-600">Gói dịch vụ</router-link>
         <router-link to="/group-chest" class="text-slate-600">🐉 Mở rương</router-link>
         <router-link to="/buff-like" class="text-orange-600">♥ Buff độ hot</router-link>
@@ -156,10 +151,7 @@
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8">
         <div class="md:col-span-2 space-y-3">
           <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-lg bg-sky-500 text-white flex items-center justify-center font-bold">
-              <Sparkles class="w-4 h-4" />
-            </div>
-            <span class="text-lg font-bold text-slate-800">langxang.shop</span>
+            <BrandLogo />
           </div>
           <p class="text-slate-500 max-w-sm text-sm leading-relaxed">
             Hệ thống cung cấp dịch vụ và tài khoản game uy tín, tự động hoá nạp tiền qua VietQR nhanh chóng 24/7.
@@ -207,7 +199,7 @@
       </div>
 
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 pt-6 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-400 gap-4">
-        <span>© 2026 langxang.shop. Bản quyền thuộc về langxang.shop Team.</span>
+        <span>© {{ new Date().getFullYear() }} TLTTool.com. Bản quyền thuộc về TLTTool.com Team.</span>
         <div class="flex items-center gap-2">
           <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
           <span>Hệ thống hoạt động bình thường</span>
@@ -239,7 +231,8 @@ import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { formatVND } from '@/utils/format'
-import { Sparkles, Wallet, PlusCircle, ShieldCheck, Package, LogOut, MessageCircle, Phone, Users } from 'lucide-vue-next'
+import { Wallet, PlusCircle, ShieldCheck, Package, LogOut, MessageCircle, Phone, Users } from 'lucide-vue-next'
+import BrandLogo from '@/components/common/BrandLogo.vue'
 
 const authStore = useAuthStore()
 const router = useRouter()
