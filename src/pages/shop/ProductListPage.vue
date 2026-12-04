@@ -2,7 +2,7 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
       <div>
-        <h1 class="text-3xl font-bold text-slate-900">Danh Sách Gói Dịch Vụ</h1>
+        <h1 class="text-3xl font-bold text-slate-900">{{ selectedService ? `Gói dịch vụ ${selectedService.name}` : 'Danh Sách Gói Dịch Vụ' }}</h1>
         <p class="text-slate-500 mt-1">Lựa chọn gói dịch vụ phù hợp với nhu cầu của bạn</p>
       </div>
 
@@ -78,10 +78,15 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { formatVND } from '@/utils/format'
 import { Search, PackageSearch } from 'lucide-vue-next'
 import { productService } from '@/services/product.service'
 import type { Product } from '@/types'
+import { findService, matchesService } from '@/utils/service-catalog'
+
+const route = useRoute()
+const selectedService = computed(() => findService(route.query.service))
 
 const searchQuery = ref('')
 const products = ref<Product[]>([])
@@ -106,9 +111,9 @@ onMounted(() => {
 })
 
 const filteredProducts = computed(() => {
-  return products.value.filter((p: Product) =>
+  return products.value.filter((p: Product) => matchesService(p, route.query.service) && (
     p.name.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
     p.category.toLowerCase().includes(searchQuery.value.toLowerCase())
-  )
+  ))
 })
 </script>
