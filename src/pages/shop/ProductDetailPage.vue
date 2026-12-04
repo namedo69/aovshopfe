@@ -410,7 +410,7 @@
                 <thead class="bg-slate-50 text-slate-500 text-[11px] border-b border-slate-100">
                   <tr>
                     <th class="py-2.5 px-3 font-semibold">Gói Dịch Vụ</th>
-                    <th class="py-2.5 px-3 font-semibold">Code Sự Kiện</th>
+                    <th class="py-2.5 px-3 font-semibold">Code / Nhân vật</th>
                     <th class="py-2.5 px-2 font-semibold text-center">SL</th>
                     <th class="py-2.5 px-3 font-semibold text-right">Trạng Thái</th>
                   </tr>
@@ -459,7 +459,8 @@
                         </span>
 
                         <!-- Thanh % vé nếu có thông tin tiến độ -->
-                        <div v-if="ord.ticketsTarget && ord.ticketsTarget > 0" class="w-24 text-right">
+                        <router-link v-if="ord.buffLikeFeedback || ord.items.some(item => item.inputs?.targetName)" to="/buff-like" class="text-[10px] font-semibold text-orange-600">Xem tiến độ like →</router-link>
+                        <div v-else-if="ord.ticketsTarget && ord.ticketsTarget > 0" class="w-24 text-right">
                           <div class="flex justify-between text-[9px] text-slate-400 font-mono">
                             <span>{{ ord.ticketsConfirmed || 0 }}/{{ ord.ticketsTarget }} vé</span>
                             <span>{{ Math.min(100, Math.round(((ord.ticketsConfirmed || 0) / ord.ticketsTarget) * 100)) }}%</span>
@@ -674,6 +675,10 @@ const showAlert = (msg: string, type: 'success' | 'error' = 'success') => {
 
 // Chuyển đổi gói sản phẩm
 const selectProduct = (p: Product) => {
+  if (p.productType === 'buff_like') {
+    router.push({ path: '/buff-like', query: { product: p.id } })
+    return
+  }
   currentProduct.value = p
   router.replace(`/products/${p.slug}`)
   if (appliedVoucher.value) {
@@ -843,7 +848,7 @@ const loadOrders = async () => {
 const getOrderCodeInput = (ord: Order) => {
   const item = ord.items?.[0]
   if (!item?.inputs) return ''
-  return item.inputs.code || item.inputs.accountId || ''
+  return item.inputs.targetName || item.inputs.code || item.inputs.accountId || ''
 }
 
 const copyText = (txt: string) => {
@@ -859,14 +864,19 @@ onMounted(async () => {
     const prods = await productService.getProducts()
     // Sắp xếp theo giá gói từ nhỏ đến lớn
     prods.sort((a, b) => a.price - b.price)
-    allProducts.value = prods
+    allProducts.value = prods.filter(p => p.productType !== 'buff_like')
 
     // 2. Tìm sản phẩm hiện tại theo slug từ router params
     const slug = route.params.slug as string
+    const requestedProduct = prods.find(p => p.slug === slug)
+    if (requestedProduct?.productType === 'buff_like') {
+      await router.replace({ path: '/buff-like', query: { product: requestedProduct.id } })
+      return
+    }
     if (slug) {
-      currentProduct.value = prods.find(p => p.slug === slug) || prods[0] || null
+      currentProduct.value = allProducts.value.find(p => p.slug === slug) || allProducts.value[0] || null
     } else if (prods.length > 0) {
-      currentProduct.value = prods[0] || null
+      currentProduct.value = allProducts.value[0] || null
     }
 
     // 3. Tải đơn hàng của người dùng để hiển thị tiến độ

@@ -22,10 +22,14 @@
 
       <form class="mt-8 space-y-5" @submit.prevent="handleLogin">
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Email / tài khoản TLT</label>
           <input
             v-model="email"
-            type="email"
+            type="text"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="255"
             required
             class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition outline-none text-sm"
             placeholder="name@example.com"
@@ -77,7 +81,7 @@ const handleLogin = async () => {
   errorMessage.value = ''
   try {
     const res = await authService.login({
-      email: email.value,
+      email: email.value.trim(),
       password: password.value,
     })
 

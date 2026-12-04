@@ -26,6 +26,9 @@
           <router-link to="/group-chest" class="text-slate-600 hover:text-sky-600 font-medium transition-colors flex items-center gap-1" active-class="text-sky-600 font-semibold">
             <span>🐉 Mở rương</span>
           </router-link>
+          <router-link to="/buff-like" class="text-orange-600 hover:text-orange-700 font-medium transition-colors" active-class="font-semibold">
+            ♥ Buff độ hot
+          </router-link>
           <router-link v-if="authStore.isAuthenticated" to="/orders" class="text-slate-600 hover:text-sky-600 font-medium transition-colors" active-class="text-sky-600 font-semibold">
             Đơn hàng
           </router-link>
@@ -135,6 +138,12 @@
           </template>
         </div>
       </div>
+      <nav class="md:hidden flex gap-4 overflow-x-auto px-4 py-2 border-t border-sky-100 text-xs font-semibold whitespace-nowrap" aria-label="Dịch vụ">
+        <router-link to="/products" class="text-slate-600">Gói dịch vụ</router-link>
+        <router-link to="/group-chest" class="text-slate-600">🐉 Mở rương</router-link>
+        <router-link to="/buff-like" class="text-orange-600">♥ Buff độ hot</router-link>
+        <router-link v-if="authStore.isAuthenticated" to="/orders" class="text-slate-600">Đơn hàng</router-link>
+      </nav>
     </header>
 
     <!-- Main Content Area -->
@@ -172,6 +181,7 @@
           <h4 class="font-semibold text-slate-800 mb-3">Dịch vụ</h4>
           <ul class="space-y-2">
             <li><router-link to="/products" class="hover:text-sky-600 transition">Danh sách gói</router-link></li>
+            <li><router-link to="/buff-like" class="hover:text-orange-600 transition">AutoBuff độ hot</router-link></li>
             <li><router-link to="/deposit" class="hover:text-sky-600 transition">Nạp tiền vào ví</router-link></li>
             <li><router-link to="/orders" class="hover:text-sky-600 transition">Tra cứu đơn</router-link></li>
           </ul>

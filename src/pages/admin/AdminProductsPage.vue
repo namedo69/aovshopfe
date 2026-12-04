@@ -57,6 +57,9 @@
               <span v-if="item.productType === 'group_chest_open'" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
                 🐉 Mở rương
               </span>
+              <span v-else-if="item.productType === 'buff_like'" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                ♥ {{ item.likesPerItem }} like / gói
+              </span>
               <span v-else class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">
                 ⚡ {{ item.requestsPerItem || 1 }} lượt
                 <span class="text-[10px] text-slate-400 font-normal">({{ (item.requestsPerItem || 1) * 38 }} vé)</span>
@@ -164,6 +167,10 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Loại dịch vụ *</label>
             <div class="grid grid-cols-2 gap-3">
+              <label :class="['flex items-center gap-2 p-3 rounded-xl border cursor-pointer text-xs font-bold transition', selectedProductType === 'buff_like' ? 'bg-orange-50 border-orange-400 text-orange-800' : 'bg-slate-50 border-slate-200 text-slate-600']">
+                <input type="radio" value="buff_like" v-model="selectedProductType" class="hidden" />
+                <span>♥ AutoBuff độ hot (PC)</span>
+              </label>
               <label :class="['flex items-center gap-2 p-3 rounded-xl border cursor-pointer text-xs font-bold transition', selectedProductType === 'chungsuc' ? 'bg-sky-50 border-sky-400 text-sky-800' : 'bg-slate-50 border-slate-200 text-slate-600']">
                 <input type="radio" value="chungsuc" v-model="selectedProductType" class="hidden" />
                 <span>⚡ Chung Sức (Code sự kiện)</span>
@@ -198,6 +205,13 @@
           </div>
 
           <!-- Thông tin cho Mở rương -->
+          <div v-else-if="selectedProductType === 'buff_like'" class="p-3.5 bg-orange-50 border border-orange-100 rounded-xl space-y-2">
+            <label for="likes-per-package" class="block text-xs font-bold text-orange-900">Số like mỗi gói</label>
+            <input id="likes-per-package" v-model.number="likesPerItemInput" type="number" min="1" max="1000000" step="1" required class="w-full border border-orange-200 rounded-xl p-2 bg-white" />
+            <label for="max-buff-packages" class="block text-xs font-bold text-orange-900">Số gói tối đa mỗi đơn</label>
+            <input id="max-buff-packages" v-model.number="maxBuffPackages" type="number" min="1" :max="Math.min(10000, Math.floor(1000000 / (likesPerItemInput || 1)))" step="1" required class="w-full border border-orange-200 rounded-xl p-2 bg-white" />
+            <p class="text-xs text-slate-600">Giá bán là giá một gói. Tổng like = số gói × like mỗi gói, tối đa 1.000.000 like / đơn. Khách nhập tên nhân vật tại /buff-like; backend chuyển đơn đến PC.</p>
+          </div>
           <div v-else class="p-3.5 bg-purple-50/70 border border-purple-100 rounded-xl space-y-1.5">
             <div class="flex items-center justify-between">
               <label class="block text-xs font-bold text-purple-900">
@@ -266,7 +280,9 @@ const isModalOpen = ref(false)
 const isEditing = ref(false)
 const currentEditId = ref<string | null>(null)
 const requestsPerItemInput = ref<number>(1)
-const selectedProductType = ref<'chungsuc' | 'group_chest_open'>('chungsuc')
+const selectedProductType = ref<'chungsuc' | 'group_chest_open' | 'buff_like'>('chungsuc')
+const likesPerItemInput = ref(100)
+const maxBuffPackages = ref(10000)
 
 const alertMessage = ref('')
 const alertType = ref<'success' | 'error'>('success')
@@ -322,6 +338,8 @@ const openCreateModal = () => {
   isEditing.value = false
   currentEditId.value = null
   requestsPerItemInput.value = 1
+  likesPerItemInput.value = 100
+  maxBuffPackages.value = 10000
   selectedProductType.value = 'chungsuc'
   form.value = {
     name: '',
@@ -342,7 +360,9 @@ const openEditModal = (item: Product) => {
   isEditing.value = true
   currentEditId.value = item.id
   requestsPerItemInput.value = item.requestsPerItem || 1
-  selectedProductType.value = item.productType === 'group_chest_open' ? 'group_chest_open' : 'chungsuc'
+  selectedProductType.value = item.productType === 'buff_like' ? 'buff_like' : item.productType === 'group_chest_open' ? 'group_chest_open' : 'chungsuc'
+  likesPerItemInput.value = item.likesPerItem || 100
+  maxBuffPackages.value = item.maxQuantity || 1
   form.value = {
     name: item.name,
     slug: item.slug,
@@ -350,6 +370,8 @@ const openEditModal = (item: Product) => {
     priceAmount: item.originalPrice,
     salePriceAmount: item.price,
     isActive: item.status === 'active',
+    minQuantity: item.minQuantity,
+    maxQuantity: item.maxQuantity,
     inputSchema: item.productType === 'group_chest_open'
       ? { productType: 'group_chest_open', required: ['accounts'], maxAccounts: 100 }
       : { accountId: { label: 'Code Sự kiện', type: 'text', required: true }, requestsPerItem: requestsPerItemInput.value }
@@ -358,7 +380,17 @@ const openEditModal = (item: Product) => {
 }
 
 const handleSaveProduct = async () => {
-  if (selectedProductType.value === 'group_chest_open') {
+  if (isSubmitting.value) return
+  if (selectedProductType.value === 'buff_like') {
+    const maxPackages = Math.min(10000, Math.floor(1000000 / likesPerItemInput.value))
+    if (!Number.isSafeInteger(likesPerItemInput.value) || likesPerItemInput.value < 1 || likesPerItemInput.value > 1000000 || !Number.isSafeInteger(maxBuffPackages.value) || maxBuffPackages.value < 1 || maxBuffPackages.value > maxPackages) {
+      showAlert('Nhập số like / gói và số gói tối đa là số nguyên dương, không quá 1.000.000 like / đơn.', 'error')
+      return
+    }
+    form.value.inputSchema = { productType: 'buff_like', likesPerItem: likesPerItemInput.value, required: ['targetName'] }
+    form.value.minQuantity = 1
+    form.value.maxQuantity = maxBuffPackages.value
+  } else if (selectedProductType.value === 'group_chest_open') {
     form.value.inputSchema = {
       productType: 'group_chest_open',
       required: ['accounts'],
@@ -366,7 +398,7 @@ const handleSaveProduct = async () => {
     }
   } else {
     form.value.inputSchema = {
-      ...(form.value.inputSchema || {}),
+      productType: 'chungsuc',
       accountId: { label: 'Code Sự kiện', type: 'text', required: true },
       requestsPerItem: Math.max(1, Math.floor(requestsPerItemInput.value || 1)),
     }

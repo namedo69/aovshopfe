@@ -45,6 +45,14 @@
       </div>
 
       <!-- Status Timeline Flow -->
+      <div v-if="isBuffLike" class="bg-orange-50 border border-orange-200 rounded-2xl p-5 space-y-2 text-sm">
+        <div class="flex justify-between gap-3"><strong class="text-orange-800">AutoBuff độ hot</strong><router-link to="/buff-like" class="text-orange-700 font-semibold">Xem hàng đợi PC →</router-link></div>
+        <template v-if="order.buffLikeFeedback">
+          <p>{{ order.buffLikeFeedback.done.toLocaleString('vi-VN') }} / {{ order.buffLikeFeedback.requested.toLocaleString('vi-VN') }} like · {{ order.buffLikeFeedback.state === 'needs_review' ? 'Cần kiểm tra engine' : order.buffLikeFeedback.state }}</p>
+          <progress :value="order.buffLikeFeedback.done" :max="order.buffLikeFeedback.requested || 1" aria-label="Tiến độ buff like" class="w-full accent-orange-600"></progress>
+          <p v-if="order.buffLikeFeedback.engine_message" class="text-xs whitespace-pre-wrap break-words">Engine {{ order.buffLikeFeedback.engine_status }}: {{ order.buffLikeFeedback.engine_message }}</p>
+        </template>
+      </div>
       <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
         <h2 class="text-base font-bold text-slate-800 mb-6">Tiến Trình Đơn Hàng</h2>
 
@@ -100,7 +108,7 @@
         </div>
 
         <!-- Tiến độ vé xác nhận thực tế (Chung Sức Home API / Mở Rương Nhóm) -->
-        <div v-if="order.ticketsTarget && order.ticketsTarget > 0" class="mt-6 pt-5 border-t border-slate-100 space-y-2">
+        <div v-if="!isBuffLike && order.ticketsTarget && order.ticketsTarget > 0" class="mt-6 pt-5 border-t border-slate-100 space-y-2">
           <div class="flex items-center justify-between text-xs">
             <span class="text-slate-500 font-medium">{{ isGroupChest ? 'Tiến độ hoàn thành tài khoản:' : 'Tiến độ vé xác nhận trong nick:' }}</span>
             <span class="font-mono font-bold text-sky-700">
@@ -180,7 +188,7 @@
               <span class="font-mono font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">{{ val.length }} tài khoản</span>
             </div>
             <div v-else-if="key !== 'productType' && typeof val !== 'object'" class="flex justify-between py-1 border-b border-slate-50">
-              <span class="text-slate-400">{{ key === 'accountId' ? 'Code Sự kiện' : key }}</span>
+              <span class="text-slate-400">{{ key === 'accountId' ? 'Code Sự kiện' : key === 'targetName' ? 'Tên nhân vật' : key }}</span>
               <span class="font-mono font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">{{ val }}</span>
             </div>
           </template>
@@ -230,6 +238,7 @@ const groupJob = ref<any>(null)
 const isLoading = ref(true)
 
 const isGroupChest = computed(() => order.value?.items?.some(it => it.inputs?.productType === 'group_chest_open'))
+const isBuffLike = computed(() => !!order.value?.buffLikeFeedback || order.value?.items.some(it => it.inputs?.productType === 'buff_like' || typeof it.inputs?.targetName === 'string'))
 
 const statusLabels: Record<OrderStatus, string> = {
   queued: 'Cho gui',
@@ -266,12 +275,16 @@ let liveTimer: any = null
 let lastWSUpdate = 0
 
 const pollLiveProgress = async () => {
-  if (Date.now() - lastWSUpdate < 8_000) return
+  if (!isBuffLike.value && Date.now() - lastWSUpdate < 8_000) return
   if (!order.value || ['completed', 'cancelled', 'refunded', 'failed'].includes(order.value.status)) {
     if (liveTimer) clearInterval(liveTimer)
     return
   }
   try {
+    if (isBuffLike.value) {
+      order.value = await orderService.getOrderByCode(orderCode)
+      return
+    }
     const live = await orderService.getOrderProgress(orderCode)
     if (order.value) {
       order.value.status = live.status
@@ -320,6 +333,7 @@ onMounted(async () => {
 // Handle WebSocket progress events
 onOrderProgress((data) => {
   if (data.orderCode !== orderCode || !order.value) return
+  if (isBuffLike.value) return // Buff Like feedback is fetched with the order, not the legacy ticket event.
   lastWSUpdate = Date.now()
   order.value.status = data.status as OrderStatus
   order.value.ticketsTarget = data.ticketsTarget

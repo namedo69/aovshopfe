@@ -106,9 +106,10 @@
                   {{ formatVND(item.originalPrice) }}
                 </span>
                 <span class="text-xl font-bold text-sky-600">{{ formatVND(item.price) }}</span>
+                <span v-if="item.productType === 'buff_like'" class="block text-xs text-orange-600 mt-1">{{ item.likesPerItem }} like / gói</span>
               </div>
               <router-link
-                :to="`/products/${item.slug}`"
+                :to="item.productType === 'buff_like' ? { path: '/buff-like', query: { product: item.id } } : `/products/${item.slug}`"
                 class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-medium transition"
               >
                 Đặt ngay

@@ -39,7 +39,10 @@
         :class="['px-4 py-2.5 text-sm font-semibold border-b-2 transition -mb-px flex items-center gap-1.5 whitespace-nowrap cursor-pointer', activeTab === 'chungsuc' ? 'border-sky-600 text-sky-600' : 'border-transparent text-slate-500 hover:text-slate-800']"
       >
         <span>⚡ Đơn Chung Sức</span>
-        <span class="text-xs px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-mono">{{ orders.length - groupChestCount }}</span>
+        <span class="text-xs px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-mono">{{ orders.length - groupChestCount - buffLikeCount }}</span>
+      </button>
+      <button @click="activeTab = 'buff_like'" :class="['px-4 py-2.5 text-sm font-semibold border-b-2 transition -mb-px whitespace-nowrap cursor-pointer', activeTab === 'buff_like' ? 'border-orange-600 text-orange-600' : 'border-transparent text-slate-500']">
+        ♥ Đơn Buff độ hot <span class="text-xs font-mono">({{ buffLikeCount }})</span>
       </button>
     </div>
 
@@ -87,6 +90,7 @@
                   </span>
                   <span>{{ order.items[0]?.productName || 'Gói Dịch Vụ' }}</span>
                 </div>
+                <router-link v-if="isOrderBuffLike(order)" to="/buff-like" class="block text-xs text-orange-600 mt-1">♥ Buff độ hot · Xem tiến độ PC</router-link>
               </td>
               <td class="py-4 px-6 font-semibold text-slate-900">
                 {{ formatVND(order.finalAmount) }}
@@ -128,7 +132,8 @@ import { orderService } from '@/services/order.service'
 import { PackageSearch, RotateCcw, Loader2 } from 'lucide-vue-next'
 import type { Order, OrderStatus } from '@/types'
 
-const activeTab = ref<'all' | 'group_chest' | 'chungsuc'>('all')
+const activeTab = ref<'all' | 'group_chest' | 'chungsuc' | 'buff_like'>('all')
+const isOrderBuffLike = (order: Order) => !!order.buffLikeFeedback || order.items.some(it => it.inputs?.productType === 'buff_like' || typeof it.inputs?.targetName === 'string')
 
 const isOrderGroupChest = (order: Order) => {
   return order.items?.some(it => it.inputs?.productType === 'group_chest_open')
@@ -158,14 +163,16 @@ const orders = ref<Order[]>([])
 const isLoading = ref(false)
 
 const groupChestCount = computed(() => orders.value.filter(isOrderGroupChest).length)
+const buffLikeCount = computed(() => orders.value.filter(isOrderBuffLike).length)
 
 const filteredOrders = computed(() => {
   if (activeTab.value === 'group_chest') {
     return orders.value.filter(isOrderGroupChest)
   }
   if (activeTab.value === 'chungsuc') {
-    return orders.value.filter(o => !isOrderGroupChest(o))
+    return orders.value.filter(o => !isOrderGroupChest(o) && !isOrderBuffLike(o))
   }
+  if (activeTab.value === 'buff_like') return orders.value.filter(isOrderBuffLike)
   return orders.value
 })
 

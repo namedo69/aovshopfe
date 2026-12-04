@@ -94,6 +94,7 @@ export interface Product {
   status: 'active' | 'inactive'
   providerServiceId?: string
   requestsPerItem?: number
+  likesPerItem?: number
   inputSchema: InputFieldSchema[]
   imageUrl?: string | null
   minQuantity?: number
@@ -136,6 +137,8 @@ export type OrderStatus =
 export interface Order {
   id: string
   orderCode: string
+  canDeleteBuffLike?: boolean
+  buffLikeFeedback?: { state: string; done: number; requested: number; engine_status?: string; engine_message?: string }
   user?: { id?: string; email?: string; name?: string } | null
   status: OrderStatus
   totalAmount: number

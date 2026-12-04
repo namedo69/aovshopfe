@@ -1,0 +1,45 @@
+import { apiClient } from './api'
+import { mapBackendOrder } from './order.service'
+
+export interface BuffLikeJob {
+  order_id: string
+  order_code: string
+  target_name: string
+  requested: number
+  done: number
+  state: string
+  status: string
+  generation: number
+  recovery_reason?: string
+  can_delete?: boolean
+  engine_status?: string
+  engine_message?: string
+}
+
+export const buffLikeService = {
+  async getJobs(admin = false): Promise<BuffLikeJob[]> {
+    const res = await apiClient.get<BuffLikeJob[]>(admin ? '/admin/buff-like/jobs' : '/buff-like/jobs')
+    return res.data
+  },
+
+  async createOrder(data: { productId: string; quantity: number; targetName: string; customerNote?: string }, key: string) {
+    const res = await apiClient.post('/orders', {
+      items: [{ productId: data.productId, quantity: data.quantity, customerInput: { targetName: data.targetName } }],
+      customerNote: data.customerNote,
+    }, { headers: { 'Idempotency-Key': key } })
+    return mapBackendOrder(res.data)
+  },
+
+  async deleteOrder(orderId: string): Promise<void> {
+    await apiClient.delete(`/admin/buff-like/${encodeURIComponent(orderId)}`)
+  },
+
+  async recoverOrder(job: BuffLikeJob, confirmedDone: number): Promise<void> {
+    await apiClient.post(`/admin/buff-like/${encodeURIComponent(job.order_id)}/recover`, {
+      generation: job.generation,
+      confirmedDone,
+      oldEngineStopped: true,
+      reason: 'Admin xác nhận engine cũ đã dừng và số like thực tế để chạy bù',
+    })
+  },
+}
