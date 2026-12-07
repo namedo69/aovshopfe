@@ -32,7 +32,7 @@ test('account parser rejects duplicates, invalid rows and out-of-range counts', 
 test('account input validation identifies original line without exposing credentials', () => {
   assert.throws(() => parseGtsAccounts('\nvalid|SYNTHETIC\nbroken'), /Dòng 3:/)
   assert.throws(() => parseGtsAccounts('alpha|SYNTHETIC\nALPHA|OTHER'), /Dòng 2:.*trùng/)
-  for (const input of ['alpha|   ', 'alpha|SYNTHETIC|extra\tfield', 'alpha|' + 'x'.repeat(201), 'u'.repeat(101) + '|SYNTHETIC', 'alpha|SYNTHETIC|' + 'x'.repeat(16 * 1024 * 1024)]) assert.throws(() => parseGtsAccounts(input))
+  for (const input of ['alpha|   ', 'alpha|SYNTHETIC|extra\tfield', 'alpha|' + 'x'.repeat(201), 'u'.repeat(101) + '|SYNTHETIC', 'alpha|SYNTHETIC|' + 'x'.repeat(12 * 1024 * 1024)]) assert.throws(() => parseGtsAccounts(input))
   assert.deepEqual(parseGtsAccounts(' alpha| pass |extra  '), [{ user: 'alpha', password: ' pass ' }])
 })
 test('one order accepts 10000 accounts and retains trailing input fields', () => {

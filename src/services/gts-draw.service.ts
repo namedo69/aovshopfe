@@ -24,7 +24,7 @@ export interface GtsJob {
 
 export const GTS_MAX_ACCOUNTS = 10000
 export function parseGtsAccounts(text: string) {
-  if (new TextEncoder().encode(text).length > 16 * 1024 * 1024) throw new Error('Danh sách tài khoản quá dài (tối đa 16 MiB).')
+  if (new TextEncoder().encode(text).length > 12 * 1024 * 1024) throw new Error('Danh sách tài khoản quá dài (tối đa 12 MiB).')
   const users = new Set<string>()
   const rows = text.split(/\r?\n/).flatMap((line, index) => {
     if (!line.trim()) return []
