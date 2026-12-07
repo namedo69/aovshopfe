@@ -128,6 +128,74 @@ test('web displays PC monthly names verbatim as escaped text, never translates I
   assert.doesNotMatch(page, /v-html/)
 })
 
+const exportJob = (accounts, requested = 2) => ({ order_code: 'ORD-SYNTHETIC', requested, rewards: { accounts } })
+const exportAccount = (index, badges_total, jackpot_count, state = 'completed') => ({
+  index, state, papers_used: 5, rewards: { badges_total, jackpot_count },
+})
+
+test('TXT export preserves exact input lines and pairs results by original account index', async () => {
+  const { buildGtsResultTxt } = await server.ssrLoadModule('/src/utils/gts-result-export.ts')
+  const job = exportJob([exportAccount(2, 0, 0), exportAccount(1, 39, 2)])
+  const input = ' alpha|SYNTHETIC_A|ghi chú  \r\n\r\nbeta|SYNTHETIC_B'
+  assert.equal(buildGtsResultTxt(job, input), ' alpha|SYNTHETIC_A|ghi chú   || Huy hiệu: 39 || Nổ hũ: 2\r\nbeta|SYNTHETIC_B || Huy hiệu: 0 || Nổ hũ: 0')
+  assert.equal(job.rewards.accounts[0].index, 2)
+})
+
+test('TXT export rejects wrong lists, missing details, unfinished results and invalid account indexes', async () => {
+  const { buildGtsResultTxt } = await server.ssrLoadModule('/src/utils/gts-result-export.ts')
+  const input = 'alpha|SYNTHETIC_A\nbeta|SYNTHETIC_B'
+  const good = exportAccount(1, 39, 2)
+  for (const accounts of [[], [good], [good, good], [good, exportAccount(3, 0, 0)],
+    [good, { index: 2, state: 'completed', papers_used: 5 }],
+    [good, exportAccount(2, undefined, 0)], [good, exportAccount(2, 0, undefined)],
+    [good, exportAccount(2, -1, 0)], [good, exportAccount(2, 0, NaN)],
+    [good, exportAccount(2, 0, 0, 'running')]]) {
+    assert.throws(() => buildGtsResultTxt(exportJob(accounts), input))
+  }
+  const job = exportJob([good, exportAccount(2, 0, 0)])
+  for (const invalid of ['alpha|SYNTHETIC', 'alpha|one\nALPHA|two', 'alpha|\nbeta|SYNTHETIC']) {
+    assert.throws(() => buildGtsResultTxt(job, invalid))
+  }
+  assert.match(buildGtsResultTxt(exportJob([exportAccount(1, 3, 0, 'needs_review')], 1), 'alpha|SYNTHETIC'), /Huy hiệu: 3 \|\| Nổ hũ: 0$/)
+})
+
+test('TXT export creates a UTF-8 text download locally without sending or storing the pasted list', async () => {
+  const { downloadGtsResult, gtsResultFilename } = await server.ssrLoadModule('/src/utils/gts-result-export.ts')
+  assert.equal(gtsResultFilename('../ORD/test'), 'ket-qua-___ORD_test.txt')
+  const originalDocument = globalThis.document, create = URL.createObjectURL, revoke = URL.revokeObjectURL
+  const originalTimeout = globalThis.setTimeout
+  let blob, release, clicked = false, removed = false, attached = false, revoked = false
+  const link = { click() { clicked = true }, remove() { removed = true } }
+  try {
+    URL.createObjectURL = value => { blob = value; return 'blob:synthetic' }
+    URL.revokeObjectURL = value => { assert.equal(value, 'blob:synthetic'); revoked = true }
+    globalThis.setTimeout = callback => { release = callback }
+    globalThis.document = { createElement: tag => { assert.equal(tag, 'a'); return link }, body: { appendChild: node => { assert.equal(node, link); attached = true } } }
+    downloadGtsResult(exportJob([exportAccount(1, 39, 2)], 1), 'alpha|SYNTHETIC')
+    assert.equal(blob.type, 'text/plain;charset=utf-8')
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf])
+    assert.equal(new TextDecoder().decode(bytes), 'alpha|SYNTHETIC || Huy hiệu: 39 || Nổ hũ: 2')
+    assert.equal(link.download, 'ket-qua-ORD-SYNTHETIC.txt')
+    assert.equal(link.href, 'blob:synthetic')
+    assert.ok(clicked && removed && attached)
+    assert.equal(revoked, false)
+    release()
+    assert.equal(revoked, true)
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document
+    else globalThis.document = originalDocument
+    URL.createObjectURL = create; URL.revokeObjectURL = revoke; globalThis.setTimeout = originalTimeout
+  }
+  for (const path of ['../src/utils/gts-result-export.ts', '../src/components/GtsResultExport.vue']) {
+    const source = await readFile(new URL(path, import.meta.url), 'utf8')
+    assert.doesNotMatch(source, /localStorage|sessionStorage|console\.|fetch\(|apiClient|\.post\(/)
+  }
+  const page = await readFile(new URL('../src/pages/orders/GtsDrawPage.vue', import.meta.url), 'utf8')
+  assert.match(page, /Xuất kết quả \(\.txt\)/)
+  assert.match(page, /GtsResultExport v-if="exportJob" :job="exportJob"/)
+})
+
 const draftText = 'alpha|SYNTHETIC_SECRET_A\nbeta|SYNTHETIC_SECRET_B'
 const syntheticJob = (overrides = {}) => ({ order_id: 'paid-order', generation: 0, requested: 2,
   state: 'claimed', status: 'processing', secret_submitted: false,

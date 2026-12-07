@@ -39,6 +39,7 @@
           <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-purple-500" :style="{ width: `${job.done / job.requested * 100}%` }" /></div>
           <p class="text-sm">Huy hiệu nhận: <strong>{{ job.rewards.badges_total || 0 }}</strong> · Phần thưởng hiếm: <strong>{{ job.rewards.jackpot_count || 0 }}</strong></p>
           <GtsAccountRewards v-if="job.rewards.accounts?.length" :accounts="job.rewards.accounts" />
+          <button v-if="job.rewards.accounts?.length" type="button" @click="exportJob = job" class="text-sm font-bold text-purple-600">Xuất kết quả (.txt)</button>
           <details v-if="job.rewards.observed_rewards?.length" class="text-xs"><summary class="cursor-pointer">Chi tiết vật phẩm từ vẽ</summary><p v-for="reward in job.rewards.observed_rewards" :key="reward.item_id" class="mt-1">{{ gtsRewardName(reward) }} × {{ reward.quantity }}</p></details>
           <p v-if="job.state === 'needs_review' && !orderLabels[job.status]" class="text-xs text-amber-700">Đơn cần kiểm tra. Vui lòng liên hệ hỗ trợ, không đặt lại đơn.</p>
           <p v-if="handoffStatus[job.order_id]" role="status" class="text-xs text-purple-700">{{ handoffStatus[job.order_id] }}</p>
@@ -47,6 +48,7 @@
         </article>
       </section>
     </div>
+    <GtsResultExport v-if="exportJob" :job="exportJob" @close="exportJob = null" />
     <div v-if="secretJob" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
       <form @submit.prevent="sendAccounts" class="bg-white rounded-2xl p-6 w-full max-w-xl space-y-4">
         <h2 class="font-bold">{{ secretJob.order_code }} — Gửi đúng {{ secretJob.requested }} tài khoản</h2>
@@ -62,6 +64,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import GtsAccountRewards from '@/components/GtsAccountRewards.vue'
+import GtsResultExport from '@/components/GtsResultExport.vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { productService } from '@/services/product.service'
 import { encryptGtsAccounts, parseGtsAccounts, gtsDrawService, type GtsJob } from '@/services/gts-draw.service'
@@ -74,6 +77,7 @@ import { gtsRewardName } from '@/utils/gts-rewards'
 import type { Product } from '@/types'
 
 const auth = useAuthStore()
+const exportJob = ref<GtsJob | null>(null)
 const products = ref<Product[]>([]), jobs = ref<GtsJob[]>([])
 const productId = ref(''), checkoutText = ref(''), openChests = ref(false), busy = ref(false)
 const parsedList = computed(() => {
