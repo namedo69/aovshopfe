@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'vite'
+import { createSSRApp, h } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
 const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
 after(() => server.close())
@@ -59,6 +61,22 @@ test('GTS page polls silently, labels accounts and never persists plaintext to b
   assert.match(source, /accountText.value = ''/)
   assert.doesNotMatch(source, /localStorage|sessionStorage|console\.log/)
   assert.match(source, /Vẽ GS chưa được hỗ trợ/)
+})
+
+test('per-account rewards render separately, including legacy unknown details', async () => {
+  const { default: Component } = await server.ssrLoadModule('/src/components/GtsAccountRewards.vue')
+  const render = account => renderToString(createSSRApp({ render: () => h(Component, { account }) }))
+  const html = await render({ index: 2, state: 'completed', papers_used: 7, rewards: {
+    badges_total: 39, badges_from_draw: 35, badges_from_chests: 4, jackpot_count: 1,
+    observed_rewards: [{ item_id: 31012646, quantity: 35 }], opened_chests: [{ item_id: 31012685, quantity: 1 }],
+    rare_rewards: [{ item_id: 31012677, quantity: 1 }] } })
+  for (const text of ['Tài khoản #2', 'Hoàn tất', '7 giấy', '39', '31012646 × 35', '31012685 × 1', '31012677 × 1']) assert.ok(html.includes(text), text)
+  const legacy = await render({ index: 1, state: 'completed', papers_used: 3 })
+  assert.match(legacy, /Bản PC cũ chưa gửi chi tiết/)
+  assert.doesNotMatch(legacy, /Huy hiệu:/)
+  const page = await readFile(new URL('../src/pages/orders/GtsDrawPage.vue', import.meta.url), 'utf8')
+  assert.match(page, /GtsAccountRewards v-for="account in job.rewards.accounts"/)
+  assert.match(page, /thứ tự dòng/)
 })
 
 const draftText = 'alpha|SYNTHETIC_SECRET_A\nbeta|SYNTHETIC_SECRET_B'

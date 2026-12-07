@@ -1,14 +1,20 @@
 import { apiClient } from './api'
 import { mapBackendOrder } from './order.service'
 
+export interface GtsRewardDetails {
+  papers_used?: number; badges_from_draw?: number; badges_from_chests?: number; badges_total?: number; jackpot_count?: number
+  observed_rewards?: { item_id: number; quantity: number }[]
+  opened_chests?: { item_id: number; quantity: number }[]
+  rare_rewards?: { item_id: number; quantity: number }[]
+}
+export interface GtsAccountResult {
+  index: number; state: string; papers_used: number; rewards?: GtsRewardDetails
+}
 export interface GtsJob {
   id: string
   order_id: string; order_code: string; requested: number; done: number; state: string; status: string
   generation: number; open_chests: boolean; secret_submitted?: boolean; public_key?: JsonWebKey | null
-  rewards: { papers_used?: number; badges_total?: number; jackpot_count?: number
-    observed_rewards?: { item_id: number; quantity: number }[]
-    opened_chests?: { item_id: number; quantity: number }[]
-    accounts?: { index: number; state: string; papers_used: number }[] }
+  rewards: GtsRewardDetails & { accounts?: GtsAccountResult[] }
 }
 
 export function parseGtsAccounts(text: string) {
