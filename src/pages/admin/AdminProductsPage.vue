@@ -212,14 +212,14 @@
           <div v-else-if="selectedProductType === 'gts_draw'" class="p-3.5 bg-purple-50 border border-purple-100 rounded-xl space-y-2">
             <p class="text-sm font-bold">Giá gốc / giá bán ở trên là giá cho 1 tài khoản.</p>
             <p class="text-xs">PC vẽ hết GTS có sẵn đầu phiên. Không giới hạn giấy theo gói. GS chưa hỗ trợ.</p>
-            <label class="block text-xs">Số tài khoản tối đa / đơn (1–100)<input v-model.number="maxGtsAccounts" type="number" min="1" max="100" step="1" required class="w-full border rounded-xl p-2 mt-1" /></label>
+            <label class="block text-xs">Số tài khoản tối đa / đơn<input v-model.number="maxGtsAccounts" type="number" min="1" step="1" required class="w-full border rounded-xl p-2 mt-1" /></label>
           </div>
           <div v-else-if="selectedProductType === 'buff_like'" class="p-3.5 bg-orange-50 border border-orange-100 rounded-xl space-y-2">
             <label for="likes-per-package" class="block text-xs font-bold text-orange-900">Số like mỗi gói</label>
             <input id="likes-per-package" v-model.number="likesPerItemInput" type="number" min="1" max="1000000" step="1" required class="w-full border border-orange-200 rounded-xl p-2 bg-white" />
             <label for="max-buff-packages" class="block text-xs font-bold text-orange-900">Số gói tối đa mỗi đơn</label>
-            <input id="max-buff-packages" v-model.number="maxBuffPackages" type="number" min="1" :max="Math.min(10000, Math.floor(1000000 / (likesPerItemInput || 1)))" step="1" required class="w-full border border-orange-200 rounded-xl p-2 bg-white" />
-            <p class="text-xs text-slate-600">Giá bán là giá một gói. Tổng like = số gói × like mỗi gói, tối đa 1.000.000 like / đơn. Khách nhập tên nhân vật tại /buff-like; backend chuyển đơn đến PC.</p>
+            <input id="max-buff-packages" v-model.number="maxBuffPackages" type="number" min="1" step="1" required class="w-full border border-orange-200 rounded-xl p-2 bg-white" />
+            <p class="text-xs text-slate-600">Giá bán là giá một gói. Tổng like = số gói × like mỗi gói. Khách nhập tên nhân vật tại /buff-like; backend chuyển đơn đến PC.</p>
           </div>
           <div v-else class="p-3.5 bg-purple-50/70 border border-purple-100 rounded-xl space-y-1.5">
             <div class="flex items-center justify-between">
@@ -393,16 +393,19 @@ const openEditModal = (item: Product) => {
 const handleSaveProduct = async () => {
   if (isSubmitting.value) return
   if (selectedProductType.value === 'gts_draw') {
-    if (!Number.isSafeInteger(maxGtsAccounts.value) || maxGtsAccounts.value < 1 || maxGtsAccounts.value > 100) {
-      showAlert('Giới hạn từ 1 đến 100 tài khoản / đơn.', 'error'); return
+    if (!Number.isSafeInteger(maxGtsAccounts.value) || maxGtsAccounts.value < 1) {
+      showAlert('Số tài khoản tối đa / đơn phải là số nguyên dương.', 'error'); return
     }
     form.value.inputSchema = { productType: 'gts_draw', billingUnit: 'account', drawMode: 'all_initial_papers' }
     form.value.minQuantity = 1
     form.value.maxQuantity = maxGtsAccounts.value
   } else if (selectedProductType.value === 'buff_like') {
-    const maxPackages = Math.min(10000, Math.floor(1000000 / likesPerItemInput.value))
-    if (!Number.isSafeInteger(likesPerItemInput.value) || likesPerItemInput.value < 1 || likesPerItemInput.value > 1000000 || !Number.isSafeInteger(maxBuffPackages.value) || maxBuffPackages.value < 1 || maxBuffPackages.value > maxPackages) {
-      showAlert('Nhập số like / gói và số gói tối đa là số nguyên dương, không quá 1.000.000 like / đơn.', 'error')
+    if (!Number.isSafeInteger(likesPerItemInput.value) || likesPerItemInput.value < 1 || likesPerItemInput.value > 1000000) {
+      showAlert('Số like / gói phải là số nguyên từ 1 đến 1.000.000.', 'error')
+      return
+    }
+    if (!Number.isSafeInteger(maxBuffPackages.value) || maxBuffPackages.value < 1) {
+      showAlert('Số gói tối đa / đơn phải là số nguyên dương.', 'error')
       return
     }
     form.value.inputSchema = { productType: 'buff_like', likesPerItem: likesPerItemInput.value, required: ['targetName'] }
