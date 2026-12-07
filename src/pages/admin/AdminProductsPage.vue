@@ -54,7 +54,8 @@
             </td>
             <td class="py-4 px-6 font-mono text-xs text-slate-500">{{ item.slug }}</td>
             <td class="py-4 px-6 text-center">
-              <span v-if="item.productType === 'group_chest_open'" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
+              <span v-if="item.productType === 'gts_draw'" class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">Vẽ hết GTS / tài khoản</span>
+              <span v-else-if="item.productType === 'group_chest_open'" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
                 🐉 Mở rương
               </span>
               <span v-else-if="item.productType === 'buff_like'" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-orange-700 border border-orange-200">
@@ -167,6 +168,9 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Loại dịch vụ *</label>
             <div class="grid grid-cols-2 gap-3">
+              <label :class="['flex items-center gap-2 p-3 rounded-xl border cursor-pointer text-xs font-bold', selectedProductType === 'gts_draw' ? 'bg-purple-50 border-purple-400 text-purple-800' : 'border-slate-200 text-slate-600']">
+                <input type="radio" value="gts_draw" v-model="selectedProductType" class="hidden" />Vẽ GTS (PC) · giá / tài khoản
+              </label>
               <label :class="['flex items-center gap-2 p-3 rounded-xl border cursor-pointer text-xs font-bold transition', selectedProductType === 'buff_like' ? 'bg-orange-50 border-orange-400 text-orange-800' : 'bg-slate-50 border-slate-200 text-slate-600']">
                 <input type="radio" value="buff_like" v-model="selectedProductType" class="hidden" />
                 <span>♥ AutoBuff độ hot (PC)</span>
@@ -205,6 +209,11 @@
           </div>
 
           <!-- Thông tin cho Mở rương -->
+          <div v-else-if="selectedProductType === 'gts_draw'" class="p-3.5 bg-purple-50 border border-purple-100 rounded-xl space-y-2">
+            <p class="text-sm font-bold">Giá gốc / giá bán ở trên là giá cho 1 tài khoản.</p>
+            <p class="text-xs">PC vẽ hết GTS có sẵn đầu phiên. Không giới hạn giấy theo gói. GS chưa hỗ trợ.</p>
+            <label class="block text-xs">Số tài khoản tối đa / đơn (1–100)<input v-model.number="maxGtsAccounts" type="number" min="1" max="100" step="1" required class="w-full border rounded-xl p-2 mt-1" /></label>
+          </div>
           <div v-else-if="selectedProductType === 'buff_like'" class="p-3.5 bg-orange-50 border border-orange-100 rounded-xl space-y-2">
             <label for="likes-per-package" class="block text-xs font-bold text-orange-900">Số like mỗi gói</label>
             <input id="likes-per-package" v-model.number="likesPerItemInput" type="number" min="1" max="1000000" step="1" required class="w-full border border-orange-200 rounded-xl p-2 bg-white" />
@@ -280,7 +289,8 @@ const isModalOpen = ref(false)
 const isEditing = ref(false)
 const currentEditId = ref<string | null>(null)
 const requestsPerItemInput = ref<number>(1)
-const selectedProductType = ref<'chungsuc' | 'group_chest_open' | 'buff_like'>('chungsuc')
+const selectedProductType = ref<'chungsuc' | 'group_chest_open' | 'buff_like' | 'gts_draw'>('chungsuc')
+const maxGtsAccounts = ref(100)
 const likesPerItemInput = ref(100)
 const maxBuffPackages = ref(10000)
 
@@ -360,7 +370,8 @@ const openEditModal = (item: Product) => {
   isEditing.value = true
   currentEditId.value = item.id
   requestsPerItemInput.value = item.requestsPerItem || 1
-  selectedProductType.value = item.productType === 'buff_like' ? 'buff_like' : item.productType === 'group_chest_open' ? 'group_chest_open' : 'chungsuc'
+  selectedProductType.value = item.productType === 'gts_draw' ? 'gts_draw' : item.productType === 'buff_like' ? 'buff_like' : item.productType === 'group_chest_open' ? 'group_chest_open' : 'chungsuc'
+  maxGtsAccounts.value = item.maxQuantity || 100
   likesPerItemInput.value = item.likesPerItem || 100
   maxBuffPackages.value = item.maxQuantity || 1
   form.value = {
@@ -381,7 +392,14 @@ const openEditModal = (item: Product) => {
 
 const handleSaveProduct = async () => {
   if (isSubmitting.value) return
-  if (selectedProductType.value === 'buff_like') {
+  if (selectedProductType.value === 'gts_draw') {
+    if (!Number.isSafeInteger(maxGtsAccounts.value) || maxGtsAccounts.value < 1 || maxGtsAccounts.value > 100) {
+      showAlert('Giới hạn từ 1 đến 100 tài khoản / đơn.', 'error'); return
+    }
+    form.value.inputSchema = { productType: 'gts_draw', billingUnit: 'account', drawMode: 'all_initial_papers' }
+    form.value.minQuantity = 1
+    form.value.maxQuantity = maxGtsAccounts.value
+  } else if (selectedProductType.value === 'buff_like') {
     const maxPackages = Math.min(10000, Math.floor(1000000 / likesPerItemInput.value))
     if (!Number.isSafeInteger(likesPerItemInput.value) || likesPerItemInput.value < 1 || likesPerItemInput.value > 1000000 || !Number.isSafeInteger(maxBuffPackages.value) || maxBuffPackages.value < 1 || maxBuffPackages.value > maxPackages) {
       showAlert('Nhập số like / gói và số gói tối đa là số nguyên dương, không quá 1.000.000 like / đơn.', 'error')

@@ -21,6 +21,7 @@
           <router-link to="/group-chest" class="text-slate-600 hover:text-sky-600 font-medium transition-colors flex items-center gap-1" active-class="text-sky-600 font-semibold">
             <span>🐉 Mở rương</span>
           </router-link>
+          <router-link to="/gts" class="text-purple-600 hover:text-purple-700 font-medium transition-colors" active-class="font-semibold">Vẽ GTS</router-link>
           <router-link to="/buff-like" class="text-orange-600 hover:text-orange-700 font-medium transition-colors" active-class="font-semibold">
             ♥ Buff độ hot
           </router-link>

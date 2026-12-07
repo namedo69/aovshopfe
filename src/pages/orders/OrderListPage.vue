@@ -91,6 +91,7 @@
                   <span>{{ order.items[0]?.productName || 'Gói Dịch Vụ' }}</span>
                 </div>
                 <router-link v-if="isOrderBuffLike(order)" to="/buff-like" class="block text-xs text-orange-600 mt-1">♥ Buff độ hot · Xem tiến độ PC</router-link>
+                <router-link v-if="order.items.some(item => item.inputs?.productType === 'gts_draw')" to="/gts" class="block text-xs text-purple-600 mt-1">Vẽ GTS · Xem tài khoản & phần thưởng</router-link>
               </td>
               <td class="py-4 px-6 font-semibold text-slate-900">
                 {{ formatVND(order.finalAmount) }}

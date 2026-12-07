@@ -2,6 +2,12 @@ import type { Product } from '@/types'
 
 export const serviceCatalog = [
   {
+    id: 'gts_draw', name: 'Vẽ GTS', eyebrow: 'GIẤY TUYỆT SẮC', icon: 'chest',
+    description: 'Tính giá theo tài khoản. PC vẽ hết GTS có sẵn và báo số giấy, huy hiệu, phần thưởng về web. Vẽ GS chưa hỗ trợ.',
+    detail: 'Đặt số tài khoản · Gửi mã hóa · Theo dõi thưởng',
+    to: '/gts', action: 'Vào dịch vụ vẽ GTS', theme: 'purple',
+  },
+  {
     id: 'buff_like', name: 'Buff độ hot', eyebrow: 'LIKE TRANG CÁ NHÂN', icon: 'flame',
     description: 'Tăng like trang cá nhân bằng tên nhân vật. Chọn gói, đặt đơn và theo dõi tiến độ tại một nơi.',
     detail: 'Nhập tên nhân vật · Chọn số gói · Theo dõi like',

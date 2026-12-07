@@ -58,7 +58,7 @@
             <span v-if="product.productType === 'buff_like'" class="block text-xs text-orange-600 mt-1">{{ product.likesPerItem }} like / gói</span>
           </div>
           <router-link
-            :to="product.productType === 'buff_like' ? { path: '/buff-like', query: { product: product.id } } : product.productType === 'group_chest_open' ? `/group-chest?product=${product.id}` : `/products/${product.slug}`"
+            :to="product.productType === 'gts_draw' ? '/gts' : product.productType === 'buff_like' ? { path: '/buff-like', query: { product: product.id } } : product.productType === 'group_chest_open' ? `/group-chest?product=${product.id}` : `/products/${product.slug}`"
             class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold transition shadow-xs cursor-pointer"
           >
             {{ product.productType === 'group_chest_open' ? 'Mở Rương' : 'Đặt Đơn Ngay' }}

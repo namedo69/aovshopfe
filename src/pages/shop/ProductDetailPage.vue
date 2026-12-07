@@ -675,6 +675,9 @@ const showAlert = (msg: string, type: 'success' | 'error' = 'success') => {
 
 // Chuyển đổi gói sản phẩm
 const selectProduct = (p: Product) => {
+  if (p.productType === 'gts_draw') {
+    router.push('/gts'); return
+  }
   if (p.productType === 'buff_like') {
     router.push({ path: '/buff-like', query: { product: p.id } })
     return
@@ -864,11 +867,14 @@ onMounted(async () => {
     const prods = await productService.getProducts()
     // Sắp xếp theo giá gói từ nhỏ đến lớn
     prods.sort((a, b) => a.price - b.price)
-    allProducts.value = prods.filter(p => p.productType !== 'buff_like')
+    allProducts.value = prods.filter(p => !['buff_like', 'gts_draw'].includes(p.productType || ''))
 
     // 2. Tìm sản phẩm hiện tại theo slug từ router params
     const slug = route.params.slug as string
     const requestedProduct = prods.find(p => p.slug === slug)
+    if (requestedProduct?.productType === 'gts_draw') {
+      await router.replace('/gts'); return
+    }
     if (requestedProduct?.productType === 'buff_like') {
       await router.replace({ path: '/buff-like', query: { product: requestedProduct.id } })
       return

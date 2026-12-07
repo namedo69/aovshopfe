@@ -18,6 +18,7 @@ import OrderListPage from '@/pages/orders/OrderListPage.vue'
 import OrderDetailPage from '@/pages/orders/OrderDetailPage.vue'
 import GroupChestPage from '@/pages/orders/GroupChestPage.vue'
 import BuffLikePage from '@/pages/orders/BuffLikePage.vue'
+import GtsDrawPage from '@/pages/orders/GtsDrawPage.vue'
 
 // Admin Pages
 import AdminDashboard from '@/pages/admin/AdminDashboard.vue'
@@ -46,6 +47,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'orders/:orderCode', name: 'order-detail', component: OrderDetailPage, meta: { requiresAuth: true, title: 'Chi tiết đơn' } },
       { path: 'group-chest', name: 'group-chest', component: GroupChestPage, meta: { requiresAuth: true, title: 'Mở rương nhóm' } },
       { path: 'buff-like', name: 'buff-like', component: BuffLikePage, meta: { requiresAuth: true, title: 'AutoBuff độ hot' } },
+      { path: 'gts', name: 'gts-draw', component: GtsDrawPage, meta: { requiresAuth: true, title: 'Vẽ GTS' } },
     ],
   },
 

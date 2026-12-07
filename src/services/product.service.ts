@@ -46,7 +46,7 @@ export function mapBackendProduct(raw: BackendProduct | Product): Product {
   }
 
   // Only legacy event-code products need the default code field.
-  if (inputSchemaList.length === 0 && productType !== 'group_chest_open') {
+  if (inputSchemaList.length === 0 && productType !== 'group_chest_open' && productType !== 'gts_draw') {
     inputSchemaList = [
       {
         name: 'accountId',

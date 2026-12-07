@@ -45,6 +45,10 @@
       </div>
 
       <!-- Status Timeline Flow -->
+      <div v-if="order.items.some(item => item.inputs?.productType === 'gts_draw')" class="bg-purple-50 border border-purple-200 rounded-2xl p-5 text-sm">
+        <strong>Vẽ hết GTS theo tài khoản</strong>
+        <router-link to="/gts" class="block text-purple-700 font-semibold mt-2">Gửi danh sách mã hóa · Xem tiến độ tài khoản & phần thưởng →</router-link>
+      </div>
       <div v-if="isBuffLike" class="bg-orange-50 border border-orange-200 rounded-2xl p-5 space-y-2 text-sm">
         <div class="flex justify-between gap-3"><strong class="text-orange-800">AutoBuff độ hot</strong><router-link to="/buff-like" class="text-orange-700 font-semibold">Xem hàng đợi PC →</router-link></div>
         <template v-if="order.buffLikeFeedback">

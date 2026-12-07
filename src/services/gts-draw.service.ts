@@ -1,0 +1,55 @@
+import { apiClient } from './api'
+import { mapBackendOrder } from './order.service'
+
+export interface GtsJob {
+  id: string
+  order_id: string; order_code: string; requested: number; done: number; state: string; status: string
+  generation: number; open_chests: boolean; secret_submitted?: boolean; public_key?: JsonWebKey | null
+  rewards: { papers_used?: number; badges_total?: number; jackpot_count?: number
+    observed_rewards?: { item_id: number; quantity: number }[]
+    opened_chests?: { item_id: number; quantity: number }[]
+    accounts?: { index: number; state: string; papers_used: number }[] }
+}
+
+export function parseGtsAccounts(text: string) {
+  const rows = text.split(/\r?\n/).filter(line => line.trim()).map(line => {
+    const [rawUser = '', password = ''] = line.split('|', 3)
+    const user = rawUser.trim()
+    if (!user || !password || user.length > 100 || password.length > 200 || /[\x00-\x1f:]/.test(user) || /[\x00-\x1f]/.test(password)) {
+      throw new Error('Mỗi dòng cần user|pass hợp lệ; tối đa 100 ký tự tài khoản / 200 ký tự mật khẩu.')
+    }
+    return { user, password }
+  })
+  if (!rows.length || rows.length > 100) throw new Error('Mỗi đơn từ 1 đến 100 tài khoản.')
+  if (new Set(rows.map(row => row.user.toLowerCase())).size !== rows.length) throw new Error('Danh sách có tài khoản trùng. Hãy bỏ dòng trùng trước khi đặt đơn.')
+  return rows
+}
+
+const base64 = (data: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(data)))
+export async function encryptGtsAccounts(job: GtsJob, text: string) {
+  if (!job.public_key) throw new Error('PC chưa sẵn sàng nhận tài khoản.')
+  const accounts = parseGtsAccounts(text)
+  if (accounts.length !== job.requested) throw new Error(`Cần đúng ${job.requested} tài khoản cho đơn này.`)
+  const context = new TextEncoder().encode(`TLTTool.com:gts:${job.order_id}:${job.generation}`)
+  const publicKey = await crypto.subtle.importKey('jwk', job.public_key, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt'])
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt'])
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: context }, key,
+    new TextEncoder().encode(JSON.stringify({ orderId: job.order_id, generation: job.generation, accounts })))
+  const wrappedKey = await crypto.subtle.encrypt({ name: 'RSA-OAEP', label: context }, publicKey, await crypto.subtle.exportKey('raw', key))
+  return { algorithm: 'RSA-OAEP-256+A256GCM' as const, wrappedKey: base64(wrappedKey), iv: base64(iv.buffer), ciphertext: base64(ciphertext) }
+}
+
+export const gtsDrawService = {
+  async getJobs(admin = false): Promise<GtsJob[]> {
+    return (await apiClient.get<GtsJob[]>(admin ? '/admin/gts-draw/jobs' : '/gts-draw/jobs')).data.map(job => ({ ...job, id: job.order_id }))
+  },
+  async createOrder(productId: string, quantity: number, openChests: boolean, key: string) {
+    return mapBackendOrder((await apiClient.post('/orders', {
+      items: [{ productId, quantity, customerInput: { openChests } }],
+    }, { headers: { 'Idempotency-Key': key } })).data)
+  },
+  async sendSecret(job: GtsJob, envelope: Awaited<ReturnType<typeof encryptGtsAccounts>>) {
+    await apiClient.post(`/gts-draw/${encodeURIComponent(job.order_id)}/secret`, { generation: job.generation, envelope })
+  },
+}
