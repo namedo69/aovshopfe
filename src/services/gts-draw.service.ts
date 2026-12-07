@@ -36,7 +36,7 @@ export function parseGtsAccounts(text: string) {
 
 const base64 = (data: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(data)))
 export async function encryptGtsAccounts(job: GtsJob, text: string) {
-  if (!job.public_key) throw new Error('PC chưa sẵn sàng nhận tài khoản.')
+  if (!job.public_key) throw new Error('Đơn chưa sẵn sàng nhận danh sách. Vui lòng thử lại sau.')
   const accounts = parseGtsAccounts(text)
   if (accounts.length !== job.requested) throw new Error(`Cần đúng ${job.requested} tài khoản cho đơn này.`)
   const context = new TextEncoder().encode(`TLTTool.com:gts:${job.order_id}:${job.generation}`)

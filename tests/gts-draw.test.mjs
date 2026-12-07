@@ -60,7 +60,17 @@ test('GTS page polls silently, labels accounts and never persists plaintext to b
   assert.match(source, /job.done.*job.requested/)
   assert.match(source, /accountText.value = ''/)
   assert.doesNotMatch(source, /localStorage|sessionStorage|console\.log/)
-  assert.match(source, /Vẽ GS chưa được hỗ trợ/)
+  assert.match(source, /Vẽ hết GTS có sẵn, không mua thêm giấy\. Tính phí theo tài khoản\./)
+  assert.match(source, /Giữ trang mở đến khi gửi xong danh sách/)
+  assert.match(source, /nhập lại tại đơn cũ; không đặt đơn mới/)
+  assert.doesNotMatch(source, /\bPC\b|engine|backend|\bRAM\b|mã hóa|đối soát/i)
+})
+
+test('GTS final order labels override historical review state without exposing raw status', async () => {
+  const source = await readFile(new URL('../src/pages/orders/GtsDrawPage.vue', import.meta.url), 'utf8')
+  assert.match(source, /orderLabels\[job.status\] \|\| labels\[job.state\] \|\| 'Đang xử lý'/)
+  assert.match(source, /refunded: 'Đã hoàn tiền', cancelled: 'Đã hủy', failed: 'Thất bại'/)
+  assert.match(source, /job.state === 'needs_review' && !orderLabels\[job.status\]/)
 })
 
 test('account rewards render in one compact scrollable table with legacy unknown details', async () => {
@@ -71,9 +81,9 @@ test('account rewards render in one compact scrollable table with legacy unknown
     observed_rewards: [{ item_id: 31012646, quantity: 35 }], opened_chests: [{ item_id: 31012685, quantity: 1 }],
     rare_rewards: [{ item_id: 31012677, quantity: 1 }] } }
   const html = await render([detailed, { index: 1, state: 'needs_review', papers_used: 3 }])
-  for (const text of ['#2', 'Hoàn tất', '39', '35+4', 'Chưa có tên vật phẩm × 35', 'Chưa có tên vật phẩm × 1', 'Cần đối soát']) assert.ok(html.includes(text), text)
+  for (const text of ['#2', 'Hoàn tất', '39', '35+4', 'Chưa có tên vật phẩm × 35', 'Chưa có tên vật phẩm × 1', 'Cần kiểm tra']) assert.ok(html.includes(text), text)
   assert.doesNotMatch(html, /31012646|31012685|31012677/)
-  assert.match(html, /Có vật phẩm chưa được PC gửi tên/)
+  assert.doesNotMatch(html, /\bPC\b|engine|backend|mã hóa|đối soát/i)
   assert.equal((html.match(/<table\b/g) || []).length, 1)
   assert.equal((html.match(/<tbody[\s\S]*?<\/tbody>/g) || []).length, 1)
   const body = html.match(/<tbody[\s\S]*?<\/tbody>/)[0]
@@ -85,8 +95,8 @@ test('account rewards render in one compact scrollable table with legacy unknown
   assert.match(html, /<details\b/)
   assert.doesNotMatch(html, /<details[^>]*\bopen(?:[\s=>])/)
   const legacy = await render([{ index: 1, state: 'completed', papers_used: 3 }])
-  assert.match(legacy, /Bản PC cũ chưa gửi chi tiết/)
-  assert.match(legacy, /Chưa có chi tiết \(PC cũ\)/)
+  assert.match(legacy, /Chưa có chi tiết/)
+  assert.doesNotMatch(legacy, /\bPC\b|engine|backend/i)
   assert.doesNotMatch(legacy, /<strong>0<\/strong>/)
   const page = await readFile(new URL('../src/pages/orders/GtsDrawPage.vue', import.meta.url), 'utf8')
   assert.match(page, /GtsAccountRewards v-if="job.rewards.accounts\?\.length" :accounts="job.rewards.accounts"/)
@@ -152,6 +162,7 @@ test('RAM handoff waits for the exact paid order and PC key, then encrypts and a
   assert.equal(handoff.size, 1)
   const result = await handoff.sync([syntheticJob()])
   assert.equal(result[0].state, 'sent')
+  assert.equal(result[0].message, 'Đã gửi danh sách tài khoản.')
   assert.deepEqual(encrypted, [['paid-order', draftText]])
   assert.deepEqual(sent, [['paid-order', syntheticEnvelope]])
   assert.equal(handoff.size, 0)
@@ -167,7 +178,10 @@ test('lost handoff response replays the exact same ciphertext without re-encrypt
     if (sent.length === 1) throw new Error('lost response')
   })
   handoff.stage('paid-order', draftText, 2)
-  assert.equal((await handoff.sync([syntheticJob()]))[0].state, 'error')
+  const failure = (await handoff.sync([syntheticJob()]))[0]
+  assert.equal(failure.state, 'error')
+  assert.match(failure.message, /Giữ trang mở.*không đặt đơn mới/)
+  assert.doesNotMatch(failure.message, /\bPC\b|engine|backend|bản mã|thế hệ/i)
   assert.equal(handoff.size, 1)
   assert.equal((await handoff.sync([syntheticJob()]))[0].state, 'sent')
   assert.equal(encryptions, 1)

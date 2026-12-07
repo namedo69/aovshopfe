@@ -1,7 +1,6 @@
 <template>
   <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
     <div>
-      <span class="text-xs font-bold uppercase tracking-wider text-orange-600">Dịch vụ tự động qua PC</span>
       <h1 class="text-3xl font-extrabold text-slate-900 mt-1">AutoBuff độ hot</h1>
       <p class="text-sm text-slate-500 mt-2">Buff like trang cá nhân bằng tên nhân vật. Không cần chia sẻ bài viết hoặc cung cấp mật khẩu.</p>
     </div>
@@ -11,7 +10,7 @@
         <h2 class="text-base font-bold text-slate-900">Đặt đơn mới</h2>
         <p v-if="loadingProducts" role="status" class="text-sm text-slate-500">Đang tải gói dịch vụ...</p>
         <p v-else-if="productsError" role="alert" class="text-sm text-rose-600">{{ productsError }}</p>
-        <p v-else-if="!products.length" class="text-sm text-amber-700">Chưa có gói AutoBuff độ hot. Admin cần tạo gói loại Buff Like (PC).</p>
+        <p v-else-if="!products.length" class="text-sm text-amber-700">Dịch vụ hiện chưa mở. Vui lòng quay lại sau.</p>
         <label class="block text-sm font-medium text-slate-700">Gói dịch vụ
           <select v-model="productId" required :disabled="busy || loadingProducts" class="block w-full border border-slate-200 rounded-xl p-3 mt-1 bg-white">
             <option value="" disabled>Chọn gói buff like</option>
@@ -35,7 +34,6 @@
           <div v-else-if="auth.userTierDiscount > 0" class="text-emerald-700">Chiết khấu cấp bậc: {{ auth.userTierDiscount }}%</div>
           <div class="flex justify-between border-t border-orange-200 pt-2 font-bold text-orange-700"><span>Thanh toán dự kiến</span><span>{{ formatVND(estimatedTotal) }}</span></div>
           <div class="flex justify-between text-slate-500"><span>Số dư ví</span><span>{{ formatVND(auth.userBalance) }}</span></div>
-          <p class="text-xs text-slate-500">Giá cuối cùng, giá riêng và việc trừ ví do backend xác nhận khi tạo đơn.</p>
         </div>
         <button :disabled="busy || !selected || loadingProducts" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl px-5 py-3 disabled:opacity-50 transition cursor-pointer">
           {{ busy ? 'Đang xác nhận đơn...' : 'Thanh toán & đặt đơn buff like' }}
@@ -45,10 +43,9 @@
 
       <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
         <div class="flex justify-between items-center gap-3">
-          <h2 class="font-bold text-slate-900">{{ auth.isAdmin ? 'Hàng đợi PC — tất cả khách' : 'Đơn buff like của bạn' }}</h2>
+          <h2 class="font-bold text-slate-900">{{ auth.isAdmin ? 'Tất cả đơn buff like' : 'Đơn buff like của bạn' }}</h2>
           <button type="button" @click="loadJobs" :disabled="loadingJobs" class="text-xs font-semibold text-orange-600 disabled:opacity-50 cursor-pointer">Làm mới</button>
         </div>
-        <p class="text-xs text-slate-400">Tự động cập nhật mỗi 5 giây. Tiến độ do backend / PC báo về.</p>
         <p v-if="jobsError" role="alert" class="text-rose-600 text-sm">{{ jobsError }}</p>
         <p v-if="!loadedJobs && loadingJobs" role="status" class="text-sm text-slate-500">Đang tải tiến độ...</p>
         <p v-else-if="loadedJobs && !jobs.length" class="text-sm text-slate-500">Chưa có đơn buff like.</p>
@@ -60,11 +57,11 @@
           <div class="font-bold text-slate-800 break-words">{{ job.target_name }}</div>
           <div class="flex justify-between text-xs text-slate-500"><span>{{ job.done.toLocaleString('vi-VN') }} / {{ job.requested.toLocaleString('vi-VN') }} like</span><span>{{ jobPercent(job) }}%</span></div>
           <progress :value="job.done" :max="job.requested || 1" :aria-label="`Tiến độ đơn ${job.order_code}`" class="w-full h-2 accent-orange-600"></progress>
-          <div v-if="job.engine_message" :class="['rounded-lg border p-3 whitespace-pre-wrap break-words text-xs', job.state === 'needs_review' ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-200 bg-slate-50 text-slate-600']">
+          <div v-if="auth.isAdmin && job.engine_message" :class="['rounded-lg border p-3 whitespace-pre-wrap break-words text-xs', job.state === 'needs_review' ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-200 bg-slate-50 text-slate-600']">
             <strong>Phản hồi engine{{ job.engine_status ? ` (${job.engine_status})` : '' }}:</strong> {{ job.engine_message }}
           </div>
-          <p v-if="job.state === 'needs_review' && !orderLabels[job.status]" class="text-xs text-amber-700">Đơn cần kiểm tra. Không đặt lại hoặc chạy bù khi chưa xác định kết quả thực tế.</p>
-          <p v-if="job.recovery_reason === 'engine_order_missing'" class="text-xs text-rose-700">Engine mất lịch sử đơn. Cần xác nhận số like thực tế trước khi chạy bù.</p>
+          <p v-if="job.state === 'needs_review' && !orderLabels[job.status]" class="text-xs text-amber-700">Đơn cần kiểm tra. Vui lòng liên hệ hỗ trợ, không đặt lại đơn.</p>
+          <p v-if="auth.isAdmin && job.recovery_reason === 'engine_order_missing'" class="text-xs text-rose-700">Engine mất lịch sử đơn. Cần xác nhận số like thực tế trước khi chạy bù.</p>
           <div v-if="auth.isAdmin" class="flex flex-wrap gap-2">
             <button v-if="job.state === 'needs_review' && job.status === 'processing'" type="button" :disabled="!!actionJob" @click="recoverJob(job)" class="text-xs text-orange-700 border border-orange-200 rounded-lg px-3 py-2 disabled:opacity-50 cursor-pointer">Xác nhận & chạy bù</button>
             <button v-if="job.can_delete" type="button" :disabled="!!actionJob" @click="deleteJob(job)" class="text-xs text-rose-700 border border-rose-200 rounded-lg px-3 py-2 disabled:opacity-50 cursor-pointer">Xóa đơn</button>
@@ -100,7 +97,7 @@ const safeQuantity = computed(() => Number.isSafeInteger(quantity.value) && quan
 const totalLikes = computed(() => (selected.value?.likesPerItem || 0) * safeQuantity.value)
 const subtotal = computed(() => (selected.value?.price || 0) * safeQuantity.value)
 const estimatedTotal = computed(() => auth.isAdmin ? 0 : Math.max(0, Math.round((selected.value?.price || 0) * (100 - auth.userTierDiscount) / 100)) * safeQuantity.value)
-const labels: Record<string, string> = { queued: 'Chờ PC nhận', claimed: 'PC đã nhận', running: 'Đang chạy', completed: 'Hoàn thành', needs_review: 'Cần kiểm tra engine' }
+const labels: Record<string, string> = { queued: 'Đang chờ', claimed: 'Đã tiếp nhận', running: 'Đang xử lý', completed: 'Hoàn thành', needs_review: 'Cần kiểm tra' }
 const orderLabels: Record<string, string> = { completed: 'Hoàn thành', refunded: 'Đã hoàn tiền', cancelled: 'Đã hủy', failed: 'Thất bại' }
 const jobPercent = (job: BuffLikeJob) => job.requested > 0 ? Math.max(0, Math.min(100, Math.round(job.done / job.requested * 100))) : 0
 let timer: ReturnType<typeof setInterval> | undefined
@@ -111,7 +108,7 @@ async function loadJobs() {
   if (loadingJobs.value) return
   loadingJobs.value = true
   try { jobs.value = await buffLikeService.getJobs(auth.isAdmin); jobsError.value = ''; loadedJobs.value = true }
-  catch { jobsError.value = 'Không tải được tiến độ. Kiểm tra backend có hỗ trợ Buff Like (PC).'; }
+  catch { jobsError.value = 'Không tải được tiến độ. Vui lòng thử lại sau.'; }
   finally { loadingJobs.value = false }
 }
 

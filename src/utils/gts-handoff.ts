@@ -29,29 +29,29 @@ export function createGtsHandoff(
           if (!draft) continue
           if (job.secret_submitted || ['running', 'completed'].includes(job.state)) {
             drafts.delete(job.order_id)
-            outcomes.push({ id: job.order_id, state: 'sent', message: 'PC đã nhận danh sách mã hóa.' })
+            outcomes.push({ id: job.order_id, state: 'sent', message: 'Đã nhận danh sách tài khoản.' })
             continue
           }
           if (job.state === 'needs_review' || !['queued', 'processing'].includes(job.status)) {
             drafts.delete(job.order_id)
-            outcomes.push({ id: job.order_id, state: 'error', message: 'Đơn cần kiểm tra; đã xóa danh sách chờ khỏi RAM, không tự gửi lại.' })
+            outcomes.push({ id: job.order_id, state: 'error', message: 'Đơn đã đóng hoặc cần kiểm tra. Vui lòng kiểm tra trạng thái trước khi gửi lại danh sách.' })
             continue
           }
           if (job.state !== 'claimed' || !job.public_key) continue
           try {
             if (job.requested !== draft.requested) throw new Error('Số tài khoản của đơn đã thay đổi; không tự gửi.')
             const binding = JSON.stringify([job.generation, job.public_key.kty, job.public_key.n, job.public_key.e])
-            if (draft.binding && draft.binding !== binding) throw new Error('PC/thế hệ đã thay đổi; không tự chuyển danh sách sang PC khác.')
+            if (draft.binding && draft.binding !== binding) throw new Error('Phiên xử lý đã thay đổi; không thể gửi danh sách.')
             draft.binding = binding
             draft.envelope ||= await encrypt(job, draft.text)
             draft.text = ''
             if (disposed) break
             await send(job, draft.envelope)
             drafts.delete(job.order_id)
-            outcomes.push({ id: job.order_id, state: 'sent', message: 'Đã tự động gửi danh sách mã hóa cho PC.' })
+            outcomes.push({ id: job.order_id, state: 'sent', message: 'Đã gửi danh sách tài khoản.' })
           } catch {
             // Keep the exact envelope for an ambiguous response. Never log input/errors.
-            outcomes.push({ id: job.order_id, state: 'error', message: 'Chưa xác nhận gửi tài khoản hoặc PC đã thay đổi. Giữ trang mở; hệ thống chỉ thử lại cùng bản mã cho đúng PC/thế hệ.' })
+            outcomes.push({ id: job.order_id, state: 'error', message: 'Chưa gửi được danh sách. Giữ trang mở để thử lại; không đặt đơn mới.' })
           }
         }
       } finally { active = false }

@@ -3,7 +3,7 @@
     <div>
       <p class="text-xs uppercase tracking-wider text-sky-600 font-bold">Dịch vụ mở rương</p>
       <h1 class="text-3xl font-black text-slate-900 flex items-center gap-2"><span>🐉</span> Mở rương</h1>
-      <p class="text-sm text-slate-500 mt-2">Nhập danh sách tài khoản cần mở rương. Đơn hàng sẽ tự động được gửi về tool PC để mở rương.</p>
+      <p class="text-sm text-slate-500 mt-2">Nhập danh sách tài khoản để mở rương tự động.</p>
     </div>
 
     <div class="bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl p-4 text-sm flex items-start gap-3">
@@ -76,7 +76,7 @@ async function submit() {
   submitting.value = true; message.value = ''; error.value = ''
   try {
     await orderService.createGroupChestOrder({ productId: productId.value, accounts: parsedAccounts.value, customerNote: note.value.trim() || undefined }, generateIdempotencyKey())
-    message.value = 'Đã tạo đơn. Đang chờ PC agent xử lý.'
+    message.value = 'Đã tạo đơn. Đang chờ xử lý.'
     setTimeout(() => router.push('/orders'), 500)
   } catch (err: any) {
     error.value = err.response?.data?.error?.message || err.message || 'Không thể tạo đơn'

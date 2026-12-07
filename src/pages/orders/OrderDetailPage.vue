@@ -47,14 +47,13 @@
       <!-- Status Timeline Flow -->
       <div v-if="order.items.some(item => item.inputs?.productType === 'gts_draw')" class="bg-purple-50 border border-purple-200 rounded-2xl p-5 text-sm">
         <strong>Vẽ hết GTS theo tài khoản</strong>
-        <router-link to="/gts" class="block text-purple-700 font-semibold mt-2">Gửi danh sách mã hóa · Xem tiến độ tài khoản & phần thưởng →</router-link>
+        <router-link to="/gts" class="block text-purple-700 font-semibold mt-2">Xem tiến độ & phần thưởng →</router-link>
       </div>
       <div v-if="isBuffLike" class="bg-orange-50 border border-orange-200 rounded-2xl p-5 space-y-2 text-sm">
-        <div class="flex justify-between gap-3"><strong class="text-orange-800">AutoBuff độ hot</strong><router-link to="/buff-like" class="text-orange-700 font-semibold">Xem hàng đợi PC →</router-link></div>
+        <div class="flex justify-between gap-3"><strong class="text-orange-800">AutoBuff độ hot</strong><router-link to="/buff-like" class="text-orange-700 font-semibold">Xem tiến độ →</router-link></div>
         <template v-if="order.buffLikeFeedback">
-          <p>{{ order.buffLikeFeedback.done.toLocaleString('vi-VN') }} / {{ order.buffLikeFeedback.requested.toLocaleString('vi-VN') }} like · {{ order.buffLikeFeedback.state === 'needs_review' ? 'Cần kiểm tra engine' : order.buffLikeFeedback.state }}</p>
+          <p>{{ order.buffLikeFeedback.done.toLocaleString('vi-VN') }} / {{ order.buffLikeFeedback.requested.toLocaleString('vi-VN') }} like</p>
           <progress :value="order.buffLikeFeedback.done" :max="order.buffLikeFeedback.requested || 1" aria-label="Tiến độ buff like" class="w-full accent-orange-600"></progress>
-          <p v-if="order.buffLikeFeedback.engine_message" class="text-xs whitespace-pre-wrap break-words">Engine {{ order.buffLikeFeedback.engine_status }}: {{ order.buffLikeFeedback.engine_message }}</p>
         </template>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">

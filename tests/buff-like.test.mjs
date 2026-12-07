@@ -1,6 +1,10 @@
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { createServer } from 'vite'
+import { compile, createSSRApp } from 'vue'
+import { parse } from '@vue/compiler-sfc'
+import { renderToString } from 'vue/server-renderer'
 
 // Load the actual TypeScript services with Vite's alias/env handling.
 // All HTTP requests use an in-memory adapter; no backend or real orders are used.
@@ -85,4 +89,42 @@ test('preserves generation for admin resolution', () => {
   const order = mapBackendOrder({ id: 'o1', status: 'processing', items: [],
     buff_like_feedback: { state: 'running', done: 20, requested: 100, generation: 4 } })
   assert.equal(order.buffLikeFeedback.generation, 4)
+})
+
+test('customer progress hides engine diagnostics while admin retains operational warnings', async () => {
+  const source = await readFile(new URL('../src/pages/orders/BuffLikePage.vue', import.meta.url), 'utf8')
+  const { descriptor } = parse(source)
+  const render = compile(descriptor.template.content)
+  const htmlFor = async isAdmin => {
+    const app = createSSRApp({ render, setup: () => ({
+      auth: { isAdmin, userTierDiscount: 0, userBalance: 0 },
+      products: [], loadingProducts: false, productsError: '', productId: '', busy: false,
+      targetName: '', quantity: 1, minimum: 1, maximum: 100, customerNote: '', selected: null,
+      message: '', messageIsError: false, loadingJobs: false, loadedJobs: true, jobsError: '',
+      actionJob: null, labels: { needs_review: 'Cần kiểm tra' }, orderLabels: {},
+      jobs: [{ order_id: 'synthetic', order_code: 'SYNTHETIC', target_name: 'Nhân vật',
+        status: 'processing', state: 'needs_review', done: 20, requested: 100,
+        engine_message: 'SYNTHETIC_INTERNAL_DIAGNOSTIC', engine_status: 'missing',
+        recovery_reason: 'engine_order_missing' }],
+      loadJobs() {}, submit() {}, recoverJob() {}, deleteJob() {}, jobPercent: () => 20,
+    }) })
+    app.component('RouterLink', { template: '<a><slot /></a>' })
+    return renderToString(app)
+  }
+  const customer = await htmlFor(false)
+  assert.match(customer, /20 \/ 100 like/)
+  assert.match(customer, /Cần kiểm tra/)
+  assert.match(customer, /liên hệ hỗ trợ, không đặt lại đơn/)
+  assert.doesNotMatch(customer, /\bPC\b|engine|backend|SYNTHETIC_INTERNAL_DIAGNOSTIC|chạy bù/i)
+  const admin = await htmlFor(true)
+  assert.match(admin, /SYNTHETIC_INTERNAL_DIAGNOSTIC/)
+  assert.match(admin, /Engine mất lịch sử đơn/)
+  assert.match(admin, /Xác nhận &amp; chạy bù/)
+})
+
+test('customer order pages show service progress instead of implementation descriptions', async () => {
+  for (const file of ['GroupChestPage.vue', 'OrderListPage.vue', 'OrderDetailPage.vue']) {
+    const source = await readFile(new URL(`../src/pages/orders/${file}`, import.meta.url), 'utf8')
+    assert.doesNotMatch(source, /\bPC\b|engine_message|engine_status|Cần kiểm tra engine|mã hóa/)
+  }
 })

@@ -34,14 +34,12 @@
                 <span v-else class="text-slate-400" aria-label="Chưa ghi nhận">—</span>
               </td>
             </template>
-            <td v-else colspan="5" class="px-3 py-2 text-amber-700">Chưa có chi tiết (PC cũ)</td>
+            <td v-else colspan="5" class="px-3 py-2 text-amber-700">Chưa có chi tiết</td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p class="text-xs text-slate-500">Số # theo thứ tự dòng đã gửi. Huy hiệu: tổng (từ vẽ + từ rương). Tên vật phẩm do PC gửi tại thời điểm chạy. Bấm vật phẩm để xem đầy đủ; cuộn ngang nếu bảng chưa vừa màn hình.</p>
-    <p v-if="accounts.some(account => groups.some(group => account.rewards?.[group.key]?.some(item => !item.item_name?.trim())))" class="text-xs text-amber-700">Có vật phẩm chưa được PC gửi tên. Web không tự suy đoán tên phần thưởng.</p>
-    <p v-if="accounts.some(account => !account.rewards)" class="text-xs text-amber-700">Bản PC cũ chưa gửi chi tiết phần thưởng; không suy ra từ tổng đơn.</p>
+    <p class="text-xs text-slate-500">Số # theo thứ tự danh sách tài khoản. Bấm phần thưởng để xem đầy đủ.</p>
   </div>
 </template>
 
@@ -52,7 +50,7 @@ defineProps<{ accounts: GtsAccountResult[] }>()
 function itemSummary(items: GtsRewardItem[] = []) {
   return items.map(item => `${gtsRewardName(item)} × ${item.quantity}`).join(' · ')
 }
-const labels: Record<string, string> = { running: 'Đang xử lý', completed: 'Hoàn tất', needs_review: 'Cần đối soát' }
+const labels: Record<string, string> = { running: 'Đang xử lý', completed: 'Hoàn tất', needs_review: 'Cần kiểm tra' }
 const groups = [
   { key: 'observed_rewards', label: 'Vật phẩm từ vẽ' },
   { key: 'opened_chests', label: 'Rương đã mở' },
