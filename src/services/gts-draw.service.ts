@@ -23,16 +23,20 @@ export interface GtsJob {
 }
 
 export function parseGtsAccounts(text: string) {
-  const rows = text.split(/\r?\n/).filter(line => line.trim()).map(line => {
+  if (new TextEncoder().encode(text).length > 40000) throw new Error('Danh sách tài khoản quá dài (tối đa 40.000 byte).')
+  const users = new Set<string>()
+  const rows = text.split(/\r?\n/).flatMap((line, index) => {
+    if (!line.trim()) return []
     const [rawUser = '', password = ''] = line.split('|', 3)
     const user = rawUser.trim()
-    if (!user || !password || user.length > 100 || password.length > 200 || /[\x00-\x1f:]/.test(user) || /[\x00-\x1f]/.test(password)) {
-      throw new Error('Mỗi dòng cần user|pass hợp lệ; tối đa 100 ký tự tài khoản / 200 ký tự mật khẩu.')
+    if (!user || !password.trim() || user.length > 100 || password.length > 200 || /[\x00-\x1f:]/.test(user) || /[\x00-\x1f]/.test(line)) {
+      throw new Error(`Dòng ${index + 1}: cần user|pass hợp lệ; tối đa 100 ký tự tài khoản / 200 ký tự mật khẩu.`)
     }
-    return { user, password }
+    if (users.has(user.toLowerCase())) throw new Error(`Dòng ${index + 1}: tài khoản bị trùng. Hãy bỏ dòng trùng trước khi đặt đơn.`)
+    users.add(user.toLowerCase())
+    return [{ user, password }]
   })
   if (!rows.length || rows.length > 100) throw new Error('Mỗi đơn từ 1 đến 100 tài khoản.')
-  if (new Set(rows.map(row => row.user.toLowerCase())).size !== rows.length) throw new Error('Danh sách có tài khoản trùng. Hãy bỏ dòng trùng trước khi đặt đơn.')
   return rows
 }
 
@@ -63,6 +67,7 @@ export const gtsDrawService = {
   },
   async createOrder(productId: string, quantity: number, openChests: boolean, key: string, gtsExportInput: string) {
     if (!gtsExportInput?.trim()) throw new Error('Nhập danh sách tài khoản trước khi đặt đơn.')
+    if (parseGtsAccounts(gtsExportInput).length !== quantity) throw new Error('Số tài khoản không khớp danh sách đã nhập.')
     return mapBackendOrder((await apiClient.post('/orders', {
       items: [{ productId, quantity, customerInput: { openChests } }],
       gtsExportInput,

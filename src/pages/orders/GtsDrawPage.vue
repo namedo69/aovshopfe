@@ -16,10 +16,10 @@
           </select>
         </label>
         <label class="block text-sm">Danh sách tài khoản — mỗi dòng user|pass
-          <textarea v-model="checkoutText" :disabled="checkoutLocked" required rows="7" autocomplete="off" autocapitalize="off" spellcheck="false" class="w-full border rounded-xl p-3 mt-1 font-mono text-sm" placeholder="user|pass" />
+          <textarea v-model="checkoutText" :disabled="checkoutLocked" :aria-invalid="!!listError" aria-describedby="gts-list-error" required rows="7" autocomplete="off" autocapitalize="off" spellcheck="false" class="w-full border rounded-xl p-3 mt-1 font-mono text-sm" placeholder="user|pass" />
         </label>
         <p class="text-sm">Số tài khoản hợp lệ: <strong>{{ quantity }}</strong> · Dịch vụ nhận {{ minimum }}–{{ maximum }} tài khoản / đơn.</p>
-        <p v-if="listError" role="alert" class="text-sm text-rose-600">{{ listError }}</p>
+        <p v-if="listError" id="gts-list-error" role="alert" class="text-sm text-rose-600">{{ listError }}</p>
         <label class="flex items-start gap-2 text-sm"><input v-model="openChests" :disabled="checkoutLocked" type="checkbox" class="mt-1" />Mở cả rương thường được cho phép (cũ và mới) sau khi vẽ hết GTS. Không mở rương hiếm.</label>
         <div class="p-3 bg-purple-50 rounded-xl text-sm space-y-1">
           <p>Giá niêm yết: <strong>{{ formatVND(subtotal) }}</strong> / {{ quantity }} tài khoản.</p>
@@ -93,7 +93,14 @@ const parsedList = computed(() => {
   try { return { count: parseGtsAccounts(checkoutText.value).length, error: '' } }
   catch (error: any) { return { count: 0, error: error.message as string } }
 })
-const quantity = computed(() => parsedList.value.count), listError = computed(() => parsedList.value.error)
+const quantity = computed(() => parsedList.value.count)
+const listError = computed(() => {
+  if (parsedList.value.error) return parsedList.value.error
+  if (checkoutText.value.trim() && (quantity.value < minimum.value || quantity.value > maximum.value)) {
+    return `Nhập số tài khoản từ ${minimum.value} đến ${maximum.value}.`
+  }
+  return ''
+})
 const uncertainCheckout = ref(false), awaitingHandoff = ref(false)
 const checkoutLocked = computed(() => busy.value || uncertainCheckout.value || awaitingHandoff.value)
 const handoffStatus = ref<Record<string, string>>({})
@@ -174,7 +181,7 @@ async function sendAccounts() {
     accountText.value = ''
     await gtsDrawService.sendSecret(secretJob.value, pendingSecret.value)
     closeSecret(); message.value = 'Đã gửi danh sách tài khoản.'; await loadJobs()
-  } catch { secretError.value = 'Chưa gửi được danh sách. Vui lòng thử lại tại đơn này.' }
+  } catch (error: any) { secretError.value = error.response ? 'Chưa gửi được danh sách. Vui lòng thử lại tại đơn này.' : error.message || 'Danh sách tài khoản không hợp lệ.' }
   finally { secretBusy.value = false }
 }
 onMounted(async () => {

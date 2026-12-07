@@ -29,6 +29,19 @@ test('account parser rejects duplicates, invalid rows and out-of-range counts', 
   assert.deepEqual(parseGtsAccounts('alpha|SYNTHETIC|ignored\nbeta|SYNTHETIC'), [{ user: 'alpha', password: 'SYNTHETIC' }, { user: 'beta', password: 'SYNTHETIC' }])
   for (const text of ['', 'user|', 'invalid', 'alpha|one\nALPHA|two', Array.from({ length: 101 }, (_, i) => `u${i}|SYNTHETIC`).join('\n')]) assert.throws(() => parseGtsAccounts(text))
 })
+test('account input validation identifies original line without exposing credentials', () => {
+  assert.throws(() => parseGtsAccounts('\nvalid|SYNTHETIC\nbroken'), /Dòng 3:/)
+  assert.throws(() => parseGtsAccounts('alpha|SYNTHETIC\nALPHA|OTHER'), /Dòng 2:.*trùng/)
+  for (const input of ['alpha|   ', 'alpha|SYNTHETIC|extra\tfield', 'alpha|' + 'x'.repeat(201), 'u'.repeat(101) + '|SYNTHETIC', 'alpha|SYNTHETIC|' + 'x'.repeat(40000)]) assert.throws(() => parseGtsAccounts(input))
+  assert.deepEqual(parseGtsAccounts(' alpha| pass |extra  '), [{ user: 'alpha', password: ' pass ' }])
+})
+test('checkout rejects malformed lists and quantity mismatch before HTTP request', async () => {
+  const before = calls.length
+  for (const input of ['broken', 'alpha|SYNTHETIC', 'alpha|one\nALPHA|two']) {
+    await assert.rejects(() => gtsDrawService.createOrder('p1', 2, false, 'invalid-list-key', input))
+  }
+  assert.equal(calls.length, before)
+})
 test('checkout keeps original input separate from ordinary order fields', async () => {
   const input = 'alpha|SYNTHETIC_A\nbeta|SYNTHETIC_B'
   const order = await gtsDrawService.createOrder('p1', 2, true, 'stable-gts-key', input)
