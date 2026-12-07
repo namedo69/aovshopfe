@@ -138,7 +138,7 @@ export interface Order {
   id: string
   orderCode: string
   canDeleteBuffLike?: boolean
-  buffLikeFeedback?: { state: string; done: number; requested: number; engine_status?: string; engine_message?: string }
+  buffLikeFeedback?: { state: string; done: number; requested: number; generation?: number; engine_status?: string; engine_message?: string }
   user?: { id?: string; email?: string; name?: string } | null
   status: OrderStatus
   totalAmount: number

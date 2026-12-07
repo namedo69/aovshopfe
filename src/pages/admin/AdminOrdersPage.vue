@@ -359,7 +359,7 @@
             <td class="py-4 px-6 text-right space-x-2">
               <!-- Duyệt hoàn thành khi đơn queued/sending/processing -->
               <button
-                v-if="['queued', 'sending', 'processing'].includes(order.status)"
+                v-if="['queued', 'sending', 'processing'].includes(order.status) || (order.buffLikeFeedback && order.status === 'failed')"
                 @click="openStatusModal(order, 'completed')"
                 class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
               >
@@ -418,6 +418,24 @@
             </div>
           </div>
 
+          <div v-if="selectedOrder?.buffLikeFeedback" class="p-3 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900 space-y-3">
+            <p class="font-semibold">Đối soát đơn Buff Like</p>
+            <p>Web không tự dừng engine. Hãy dừng đơn trong engine và kiểm tra kết quả trước khi xác nhận. Không dùng nút “Dừng nhận” để thay cho dừng engine.</p>
+            <p>Tiến độ đã ghi nhận: {{ selectedOrder.buffLikeFeedback.done }}/{{ selectedOrder.buffLikeFeedback.requested }} like.</p>
+            <label class="block">
+              <span class="block mb-1 font-semibold">Số like thực tế đã đối soát</span>
+              <input v-model.number="buffConfirmedDone" type="number" required step="1"
+                :min="selectedOrder.buffLikeFeedback.done" :max="selectedOrder.buffLikeFeedback.requested"
+                class="w-full px-3 py-2 rounded-lg border border-amber-200 bg-white outline-none" />
+            </label>
+            <p v-if="modalAction === 'refund_direct'">Hoàn <strong>toàn bộ tiền đơn</strong> vào ví khách, không phải hoàn theo số like còn thiếu. Đơn sẽ đóng, không chạy bù.</p>
+            <p v-else>Chỉ hoàn thành khi đã đối soát đủ {{ selectedOrder.buffLikeFeedback.requested }} like.</p>
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input v-model="buffEngineStopped" type="checkbox" required class="mt-0.5" />
+              <span>Tôi đã kiểm tra engine của đơn này đã dừng, không còn lệnh đang chạy/chờ gửi, và xác nhận số like thực tế ở trên.</span>
+            </label>
+          </div>
+
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Lý do thực hiện (tối thiểu 5 ký tự) *</label>
             <textarea
@@ -440,7 +458,7 @@
             </button>
             <button
               type="submit"
-              :disabled="isSubmitting || actionReason.trim().length < 5"
+              :disabled="isSubmitting || actionReason.trim().length < 5 || !buffResolutionValid"
               :class="[
                 'px-5 py-2 rounded-xl text-white font-medium text-sm transition shadow-sm disabled:opacity-50 flex items-center gap-1.5 cursor-pointer',
                 modalAction === 'refund_direct' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-sky-600 hover:bg-sky-700'
@@ -519,6 +537,7 @@ import { formatVND, formatDate, copyToClipboard } from '@/utils/format'
 import { ShoppingCart, RotateCcw, Loader2, Search, Copy, CheckSquare, CheckCircle, Zap, Power, Coins, Tag, Activity, CheckCircle2, AlertTriangle } from 'lucide-vue-next'
 import AdminPagination from '@/components/common/AdminPagination.vue'
 import { adminService } from '@/services/admin.service'
+import { buffLikeService } from '@/services/buff-like.service'
 import { useSocket } from '@/services/socket'
 import type { Order, OrderStatus } from '@/types'
 
@@ -550,6 +569,16 @@ const modalAction = ref<'status' | 'refund_direct'>('status')
 const selectedOrder = ref<Order | null>(null)
 const targetStatus = ref<string>('completed')
 const actionReason = ref('')
+const buffConfirmedDone = ref(0)
+const buffEngineStopped = ref(false)
+const buffResolutionValid = computed(() => {
+  const feedback = selectedOrder.value?.buffLikeFeedback
+  if (!feedback) return true
+  return buffEngineStopped.value && Number.isInteger(feedback.generation) &&
+    Number.isInteger(buffConfirmedDone.value) && buffConfirmedDone.value >= feedback.done &&
+    buffConfirmedDone.value <= feedback.requested &&
+    (modalAction.value === 'refund_direct' || buffConfirmedDone.value === feedback.requested)
+})
 
 // Bulk Modal state
 const isBulkModalOpen = ref(false)
@@ -797,26 +826,54 @@ onUnmounted(() => {
   if (adminOrdersPollTimer) clearInterval(adminOrdersPollTimer)
 })
 
-const openStatusModal = (order: Order, status: string) => {
-  selectedOrder.value = order
+const prepareOrderAction = async (order: Order): Promise<boolean> => {
+  buffEngineStopped.value = false
+  try {
+    // Refresh progress + fencing generation before operator reconciliation.
+    selectedOrder.value = order.buffLikeFeedback || order.items.some(item => item.inputs?.productType === 'buff_like')
+      ? await adminService.getOrderById(order.id) : order
+    buffConfirmedDone.value = selectedOrder.value.buffLikeFeedback?.done ?? 0
+    if (selectedOrder.value.buffLikeFeedback && !Number.isInteger(selectedOrder.value.buffLikeFeedback.generation)) {
+      throw new Error('Backend cần cập nhật chức năng đối soát Buff Like trước khi hoàn thành/hoàn tiền.')
+    }
+    return true
+  } catch (err: any) {
+    showAlert(err.message || 'Không tải được đơn để đối soát', 'error')
+    return false
+  }
+}
+
+const openStatusModal = async (order: Order, status: string) => {
+  if (!await prepareOrderAction(order)) return
   modalAction.value = 'status'
   targetStatus.value = status
   actionReason.value = status === 'completed' ? 'Admin xác nhận đã hoàn tất dịch vụ' : 'Dịch vụ gặp sự cố không thể xử lý'
   isModalOpen.value = true
 }
 
-const openRefundDirectModal = (order: Order) => {
-  selectedOrder.value = order
+const openRefundDirectModal = async (order: Order) => {
+  if (!await prepareOrderAction(order)) return
   modalAction.value = 'refund_direct'
-  actionReason.value = 'Code sự kiện không hợp lệ hoặc hết hạn, hoàn tiền vào ví'
+  actionReason.value = selectedOrder.value?.buffLikeFeedback
+    ? 'Đã đối soát và dừng engine Buff Like, hoàn toàn bộ tiền vào ví khách'
+    : 'Code sự kiện không hợp lệ hoặc hết hạn, hoàn tiền vào ví'
   isModalOpen.value = true
 }
 
 const handleConfirmAction = async () => {
-  if (!selectedOrder.value) return
+  if (!selectedOrder.value || isSubmitting.value || !buffResolutionValid.value) return
   isSubmitting.value = true
   try {
-    if (modalAction.value === 'status') {
+    if (selectedOrder.value.buffLikeFeedback) {
+      const action = modalAction.value === 'refund_direct' ? 'refunded' : 'completed'
+      await buffLikeService.resolveOrder(selectedOrder.value.id, {
+        action, generation: selectedOrder.value.buffLikeFeedback.generation!,
+        confirmedDone: buffConfirmedDone.value, oldEngineStopped: true, reason: actionReason.value.trim(),
+      })
+      showAlert(action === 'refunded'
+        ? `Đã đóng đơn và hoàn ${formatVND(selectedOrder.value.finalAmount)} vào ví khách!`
+        : `Đã đối soát và hoàn thành đơn #${selectedOrder.value.orderCode}!`)
+    } else if (modalAction.value === 'status') {
       await adminService.updateOrderStatus(selectedOrder.value.id, targetStatus.value, actionReason.value.trim())
       showAlert(`Đã cập nhật trạng thái đơn #${selectedOrder.value.orderCode} thành ${targetStatus.value}!`)
     } else if (modalAction.value === 'refund_direct') {
@@ -841,6 +898,10 @@ const handleConfirmAction = async () => {
 // Bulk Action handlers
 const openBulkStatusModal = (action: 'completed' | 'refund') => {
   if (selectedOrderIds.value.length === 0) return
+  if (ordersList.value.some(order => selectedOrderIds.value.includes(order.id) && order.buffLikeFeedback)) {
+    showAlert('Đơn Buff Like cần đối soát riêng từng đơn. Bỏ chọn đơn Buff Like và dùng nút Hoàn thành / Lỗi & Hoàn tiền trên từng dòng.', 'error')
+    return
+  }
   bulkTargetAction.value = action
   bulkActionReason.value = action === 'completed' ? 'Admin duyệt hoàn thành hàng loạt' : 'Code lỗi hoặc hết hạn, hoàn tiền hàng loạt'
   isBulkModalOpen.value = true

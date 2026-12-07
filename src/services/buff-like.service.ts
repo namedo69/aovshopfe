@@ -34,6 +34,11 @@ export const buffLikeService = {
     await apiClient.delete(`/admin/buff-like/${encodeURIComponent(orderId)}`)
   },
 
+  async resolveOrder(orderId: string, data: { action: 'completed' | 'refunded'; generation: number;
+    confirmedDone: number; oldEngineStopped: true; reason: string }): Promise<void> {
+    await apiClient.post(`/admin/buff-like/${encodeURIComponent(orderId)}/resolve`, data)
+  },
+
   async recoverOrder(job: BuffLikeJob, confirmedDone: number): Promise<void> {
     await apiClient.post(`/admin/buff-like/${encodeURIComponent(job.order_id)}/recover`, {
       generation: job.generation,

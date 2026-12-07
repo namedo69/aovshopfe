@@ -68,3 +68,21 @@ test('maps engine feedback and delete eligibility without claiming completion', 
   assert.equal(order.canDeleteBuffLike, true)
   assert.equal(order.status, 'processing')
 })
+
+test('resolves Buff Like through one fenced request, not generic status + refund calls', async () => {
+  for (const action of ['completed', 'refunded']) {
+    const body = { action, generation: 3, confirmedDone: action === 'completed' ? 100 : 40,
+      oldEngineStopped: true, reason: 'Admin checked engine stopped and delivered likes' }
+    const before = calls.length
+    await buffLikeService.resolveOrder('o1', body)
+    assert.equal(calls.length, before + 1)
+    assert.equal(calls.at(-1).url, '/admin/buff-like/o1/resolve')
+    assert.deepEqual(JSON.parse(calls.at(-1).data), body)
+  }
+})
+
+test('preserves generation for admin resolution', () => {
+  const order = mapBackendOrder({ id: 'o1', status: 'processing', items: [],
+    buff_like_feedback: { state: 'running', done: 20, requested: 100, generation: 4 } })
+  assert.equal(order.buffLikeFeedback.generation, 4)
+})
