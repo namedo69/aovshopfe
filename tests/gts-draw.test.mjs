@@ -29,12 +29,18 @@ test('account parser rejects duplicates, invalid rows and out-of-range counts', 
   assert.deepEqual(parseGtsAccounts('alpha|SYNTHETIC|ignored\nbeta|SYNTHETIC'), [{ user: 'alpha', password: 'SYNTHETIC' }, { user: 'beta', password: 'SYNTHETIC' }])
   for (const text of ['', 'user|', 'invalid', 'alpha|one\nALPHA|two', Array.from({ length: 101 }, (_, i) => `u${i}|SYNTHETIC`).join('\n')]) assert.throws(() => parseGtsAccounts(text))
 })
-test('checkout sends only account count/chest policy, never game credentials', async () => {
-  const order = await gtsDrawService.createOrder('p1', 2, true, 'stable-gts-key')
+test('checkout keeps original input separate from ordinary order fields', async () => {
+  const input = 'alpha|SYNTHETIC_A\nbeta|SYNTHETIC_B'
+  const order = await gtsDrawService.createOrder('p1', 2, true, 'stable-gts-key', input)
   const config = calls.at(-1)
-  assert.deepEqual(JSON.parse(config.data), { items: [{ productId: 'p1', quantity: 2, customerInput: { openChests: true } }] })
+  assert.deepEqual(JSON.parse(config.data), { items: [{ productId: 'p1', quantity: 2, customerInput: { openChests: true } }], gtsExportInput: input })
   assert.equal(config.headers.get('Idempotency-Key'), 'stable-gts-key')
   assert.equal(order.finalAmount, 2400)
+})
+test('checkout refuses missing original input before making any request', async () => {
+  const before = calls.length
+  for (const input of [undefined, '', '  ']) await assert.rejects(() => gtsDrawService.createOrder('p1', 2, true, 'missing-input-key', input))
+  assert.equal(calls.length, before)
 })
 test('new checkout archives original input separately; result download uses the authenticated blob endpoint', async () => {
   const input = 'alpha|SYNTHETIC_SECRET|extra\nbeta|SYNTHETIC_SECRET_B'
@@ -204,10 +210,30 @@ test('TXT export creates a UTF-8 text download locally without sending or storin
     assert.doesNotMatch(source, /localStorage|sessionStorage|console\.|fetch\(|apiClient|\.post\(/)
   }
   const page = await readFile(new URL('../src/pages/orders/GtsDrawPage.vue', import.meta.url), 'utf8')
-  assert.match(page, /Xuất kết quả \(\.txt\)/)
-  assert.match(page, /job.export_available && job.rewards.accounts\?\.length/)
+  assert.match(page, /GtsResultDownload :job="job"/)
+  assert.ok(page.indexOf('<GtsResultDownload') < page.indexOf('<GtsAccountRewards'))
   assert.match(page, /gtsDrawService.exportResult\(job, auth.isAdmin\)/)
   assert.doesNotMatch(page, /GtsResultExport|Dán lại/)
+})
+
+test('download control stays visible and explains missing archives or incomplete results', async () => {
+  const { default: Component } = await server.ssrLoadModule('/src/components/GtsResultDownload.vue')
+  const job = { ...exportJob([exportAccount(1, 39, 2), exportAccount(2, 0, 0)]), export_available: true, engine_stopped: true }
+  const render = (overrides = {}, extra = {}) => renderToString(createSSRApp({ render: () => h(Component, { job: { ...job, ...overrides }, busy: false, loading: false, ...extra }) }))
+  const ready = await render()
+  assert.match(ready, /Xuất kết quả \(\.txt\)/)
+  assert.doesNotMatch(ready, /<button[^>]* disabled(?:[\s=>])/)
+  const missing = await render({ export_available: false })
+  assert.match(missing, /<button[^>]* disabled/)
+  assert.match(missing, /không có input gốc đã lưu/)
+  for (const overrides of [{ engine_stopped: false }, { rewards: { accounts: [] } },
+    { rewards: { accounts: [exportAccount(1, 39, 2), exportAccount(1, 0, 0)] } },
+    { rewards: { accounts: [exportAccount(1, 39, 2), exportAccount(2, undefined, 0)] } }]) {
+    const html = await render(overrides)
+    assert.match(html, /<button[^>]* disabled/)
+    assert.match(html, /Có thể tải TXT khi đủ kết quả/)
+  }
+  assert.match(await render({}, { busy: true, loading: true }), /Đang tải/)
 })
 
 const draftText = 'alpha|SYNTHETIC_SECRET_A\nbeta|SYNTHETIC_SECRET_B'

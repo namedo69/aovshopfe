@@ -35,12 +35,11 @@
         <p v-if="!jobs.length" class="text-sm text-slate-500">Chưa có đơn GTS.</p>
         <article v-for="job in jobs" :key="job.order_id" class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
           <div class="flex flex-wrap justify-between gap-2"><strong class="text-sm font-mono">{{ job.order_code }}</strong><span class="text-xs text-purple-700">{{ orderLabels[job.status] || labels[job.state] || 'Đang xử lý' }}</span></div>
+          <GtsResultDownload :job="job" :busy="!!exportingId" :loading="exportingId === job.order_id" :error="exportError[job.order_id]" @download="exportResult(job)" />
           <p class="text-sm"><strong>{{ job.done }} / {{ job.requested }}</strong> tài khoản hoàn tất · {{ job.rewards.papers_used || 0 }} giấy đã vẽ</p>
           <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-purple-500" :style="{ width: `${job.done / job.requested * 100}%` }" /></div>
           <p class="text-sm">Huy hiệu nhận: <strong>{{ job.rewards.badges_total || 0 }}</strong> · Phần thưởng hiếm: <strong>{{ job.rewards.jackpot_count || 0 }}</strong></p>
           <GtsAccountRewards v-if="job.rewards.accounts?.length" :accounts="job.rewards.accounts" />
-          <button v-if="job.export_available && job.rewards.accounts?.length" type="button" :disabled="!!exportingId" @click="exportResult(job)" class="text-sm font-bold text-purple-600 disabled:opacity-50">{{ exportingId === job.order_id ? 'Đang tải...' : 'Xuất kết quả (.txt)' }}</button>
-          <p v-if="exportError[job.order_id]" role="alert" class="text-xs text-rose-600">{{ exportError[job.order_id] }}</p>
           <details v-if="job.rewards.observed_rewards?.length" class="text-xs"><summary class="cursor-pointer">Chi tiết vật phẩm từ vẽ</summary><p v-for="reward in job.rewards.observed_rewards" :key="reward.item_id" class="mt-1">{{ gtsRewardName(reward) }} × {{ reward.quantity }}</p></details>
           <p v-if="job.state === 'needs_review' && !orderLabels[job.status]" class="text-xs text-amber-700">Đơn cần kiểm tra. Vui lòng liên hệ hỗ trợ, không đặt lại đơn.</p>
           <p v-if="handoffStatus[job.order_id]" role="status" class="text-xs text-purple-700">{{ handoffStatus[job.order_id] }}</p>
@@ -64,6 +63,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import GtsAccountRewards from '@/components/GtsAccountRewards.vue'
+import GtsResultDownload from '@/components/GtsResultDownload.vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { productService } from '@/services/product.service'
 import { encryptGtsAccounts, parseGtsAccounts, gtsDrawService, type GtsJob } from '@/services/gts-draw.service'

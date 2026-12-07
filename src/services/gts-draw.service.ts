@@ -19,6 +19,7 @@ export interface GtsJob {
   generation: number; open_chests: boolean; secret_submitted?: boolean; public_key?: JsonWebKey | null
   rewards: GtsRewardDetails & { accounts?: GtsAccountResult[] }
   export_available?: boolean
+  engine_stopped?: boolean
 }
 
 export function parseGtsAccounts(text: string) {
@@ -60,10 +61,11 @@ export const gtsDrawService = {
   async getJobs(admin = false): Promise<GtsJob[]> {
     return (await apiClient.get<GtsJob[]>(admin ? '/admin/gts-draw/jobs' : '/gts-draw/jobs')).data.map(job => ({ ...job, id: job.order_id }))
   },
-  async createOrder(productId: string, quantity: number, openChests: boolean, key: string, gtsExportInput?: string) {
+  async createOrder(productId: string, quantity: number, openChests: boolean, key: string, gtsExportInput: string) {
+    if (!gtsExportInput?.trim()) throw new Error('Nhập danh sách tài khoản trước khi đặt đơn.')
     return mapBackendOrder((await apiClient.post('/orders', {
       items: [{ productId, quantity, customerInput: { openChests } }],
-      ...(gtsExportInput !== undefined ? { gtsExportInput } : {}),
+      gtsExportInput,
     }, { headers: { 'Idempotency-Key': key } })).data)
   },
   async exportResult(job: GtsJob, admin = false): Promise<Blob> {
