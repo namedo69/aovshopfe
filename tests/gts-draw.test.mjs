@@ -36,6 +36,18 @@ test('checkout sends only account count/chest policy, never game credentials', a
   assert.equal(config.headers.get('Idempotency-Key'), 'stable-gts-key')
   assert.equal(order.finalAmount, 2400)
 })
+test('new checkout archives original input separately; result download uses the authenticated blob endpoint', async () => {
+  const input = 'alpha|SYNTHETIC_SECRET|extra\nbeta|SYNTHETIC_SECRET_B'
+  await gtsDrawService.createOrder('p1', 2, true, 'stable-export-key', input)
+  const payload = JSON.parse(calls.at(-1).data)
+  assert.equal(payload.gtsExportInput, input)
+  assert.deepEqual(payload.items[0].customerInput, { openChests: true })
+  await gtsDrawService.exportResult({ order_id: 'saved-order' })
+  assert.equal(calls.at(-1).url, '/gts-draw/saved-order/export')
+  assert.equal(calls.at(-1).responseType, 'blob')
+  await gtsDrawService.exportResult({ order_id: 'saved-order' }, true)
+  assert.equal(calls.at(-1).url, '/admin/gts-draw/saved-order/export')
+})
 test('browser crypto binds account list to order and generation; backend receives ciphertext only', async () => {
   const pair = await webcrypto.subtle.generateKey({ name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt'])
   const job = { order_id: 'synthetic-order', generation: 3, requested: 2, public_key: await webcrypto.subtle.exportKey('jwk', pair.publicKey) }
@@ -187,13 +199,15 @@ test('TXT export creates a UTF-8 text download locally without sending or storin
     else globalThis.document = originalDocument
     URL.createObjectURL = create; URL.revokeObjectURL = revoke; globalThis.setTimeout = originalTimeout
   }
-  for (const path of ['../src/utils/gts-result-export.ts', '../src/components/GtsResultExport.vue']) {
+  for (const path of ['../src/utils/gts-result-export.ts']) {
     const source = await readFile(new URL(path, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /localStorage|sessionStorage|console\.|fetch\(|apiClient|\.post\(/)
   }
   const page = await readFile(new URL('../src/pages/orders/GtsDrawPage.vue', import.meta.url), 'utf8')
   assert.match(page, /Xuất kết quả \(\.txt\)/)
-  assert.match(page, /GtsResultExport v-if="exportJob" :job="exportJob"/)
+  assert.match(page, /job.export_available && job.rewards.accounts\?\.length/)
+  assert.match(page, /gtsDrawService.exportResult\(job, auth.isAdmin\)/)
+  assert.doesNotMatch(page, /GtsResultExport|Dán lại/)
 })
 
 const draftText = 'alpha|SYNTHETIC_SECRET_A\nbeta|SYNTHETIC_SECRET_B'
@@ -209,7 +223,7 @@ test('pre-payment list derives quantity, validates before payment and stays out 
   assert.match(source, /parseGtsAccounts\(checkoutText.value\).length/)
   assert.match(source, /quantity.value < minimum.value \|\| quantity.value > maximum.value/)
   assert.match(source, /pending.text !== checkoutText.value/)
-  assert.match(source, /createOrder\(productId.value, count, openChests.value, draft.key\)/)
+  assert.match(source, /createOrder\(productId.value, count, openChests.value, draft.key, draft.text\)/)
   assert.match(source, /handoff.stage\(order.id, draft.text, count\)/)
   assert.match(source, /handoff.sync\(own\)/)
   assert.match(source, /uncertainCheckout.value = !!pending/)

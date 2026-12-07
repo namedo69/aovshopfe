@@ -39,7 +39,8 @@
           <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-purple-500" :style="{ width: `${job.done / job.requested * 100}%` }" /></div>
           <p class="text-sm">Huy hiệu nhận: <strong>{{ job.rewards.badges_total || 0 }}</strong> · Phần thưởng hiếm: <strong>{{ job.rewards.jackpot_count || 0 }}</strong></p>
           <GtsAccountRewards v-if="job.rewards.accounts?.length" :accounts="job.rewards.accounts" />
-          <button v-if="job.rewards.accounts?.length" type="button" @click="exportJob = job" class="text-sm font-bold text-purple-600">Xuất kết quả (.txt)</button>
+          <button v-if="job.export_available && job.rewards.accounts?.length" type="button" :disabled="!!exportingId" @click="exportResult(job)" class="text-sm font-bold text-purple-600 disabled:opacity-50">{{ exportingId === job.order_id ? 'Đang tải...' : 'Xuất kết quả (.txt)' }}</button>
+          <p v-if="exportError[job.order_id]" role="alert" class="text-xs text-rose-600">{{ exportError[job.order_id] }}</p>
           <details v-if="job.rewards.observed_rewards?.length" class="text-xs"><summary class="cursor-pointer">Chi tiết vật phẩm từ vẽ</summary><p v-for="reward in job.rewards.observed_rewards" :key="reward.item_id" class="mt-1">{{ gtsRewardName(reward) }} × {{ reward.quantity }}</p></details>
           <p v-if="job.state === 'needs_review' && !orderLabels[job.status]" class="text-xs text-amber-700">Đơn cần kiểm tra. Vui lòng liên hệ hỗ trợ, không đặt lại đơn.</p>
           <p v-if="handoffStatus[job.order_id]" role="status" class="text-xs text-purple-700">{{ handoffStatus[job.order_id] }}</p>
@@ -48,7 +49,6 @@
         </article>
       </section>
     </div>
-    <GtsResultExport v-if="exportJob" :job="exportJob" @close="exportJob = null" />
     <div v-if="secretJob" class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
       <form @submit.prevent="sendAccounts" class="bg-white rounded-2xl p-6 w-full max-w-xl space-y-4">
         <h2 class="font-bold">{{ secretJob.order_code }} — Gửi đúng {{ secretJob.requested }} tài khoản</h2>
@@ -64,7 +64,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import GtsAccountRewards from '@/components/GtsAccountRewards.vue'
-import GtsResultExport from '@/components/GtsResultExport.vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { productService } from '@/services/product.service'
 import { encryptGtsAccounts, parseGtsAccounts, gtsDrawService, type GtsJob } from '@/services/gts-draw.service'
@@ -74,10 +73,19 @@ import { formatVND } from '@/utils/format'
 import { reconcileTableRows } from '@/utils/table-refresh'
 import { createGtsHandoff } from '@/utils/gts-handoff'
 import { gtsRewardName } from '@/utils/gts-rewards'
+import { downloadGtsResultBlob } from '@/utils/gts-result-export'
 import type { Product } from '@/types'
 
 const auth = useAuthStore()
-const exportJob = ref<GtsJob | null>(null)
+const exportingId = ref(''), exportError = ref<Record<string, string>>({})
+async function exportResult(job: GtsJob) {
+  if (exportingId.value) return
+  exportingId.value = job.order_id
+  exportError.value[job.order_id] = ''
+  try { downloadGtsResultBlob(job, await gtsDrawService.exportResult(job, auth.isAdmin)) }
+  catch { exportError.value[job.order_id] = 'Chưa tải được file. Kiểm tra đơn đã xử lý xong và thử lại.' }
+  finally { exportingId.value = '' }
+}
 const products = ref<Product[]>([]), jobs = ref<GtsJob[]>([])
 const productId = ref(''), checkoutText = ref(''), openChests = ref(false), busy = ref(false)
 const parsedList = computed(() => {
@@ -139,7 +147,7 @@ async function submit() {
   const count = quantity.value
   busy.value = true
   try {
-    const order = await gtsDrawService.createOrder(productId.value, count, openChests.value, draft.key)
+    const order = await gtsDrawService.createOrder(productId.value, count, openChests.value, draft.key, draft.text)
     if (disposed) return
     handoff.stage(order.id, draft.text, count)
     pending = null

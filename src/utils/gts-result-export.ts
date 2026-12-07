@@ -26,7 +26,11 @@ export function gtsResultFilename(orderCode: string) {
 
 export function downloadGtsResult(job: GtsJob, input: string) {
   const text = buildGtsResultTxt(job, input)
-  const url = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/plain;charset=utf-8' }))
+  downloadGtsResultBlob(job, new Blob(['\uFEFF', text], { type: 'text/plain;charset=utf-8' }))
+}
+
+export function downloadGtsResultBlob(job: GtsJob, blob: Blob) {
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = gtsResultFilename(job.order_code)

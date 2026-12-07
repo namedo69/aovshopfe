@@ -18,6 +18,7 @@ export interface GtsJob {
   order_id: string; order_code: string; requested: number; done: number; state: string; status: string
   generation: number; open_chests: boolean; secret_submitted?: boolean; public_key?: JsonWebKey | null
   rewards: GtsRewardDetails & { accounts?: GtsAccountResult[] }
+  export_available?: boolean
 }
 
 export function parseGtsAccounts(text: string) {
@@ -59,10 +60,14 @@ export const gtsDrawService = {
   async getJobs(admin = false): Promise<GtsJob[]> {
     return (await apiClient.get<GtsJob[]>(admin ? '/admin/gts-draw/jobs' : '/gts-draw/jobs')).data.map(job => ({ ...job, id: job.order_id }))
   },
-  async createOrder(productId: string, quantity: number, openChests: boolean, key: string) {
+  async createOrder(productId: string, quantity: number, openChests: boolean, key: string, gtsExportInput?: string) {
     return mapBackendOrder((await apiClient.post('/orders', {
       items: [{ productId, quantity, customerInput: { openChests } }],
+      ...(gtsExportInput !== undefined ? { gtsExportInput } : {}),
     }, { headers: { 'Idempotency-Key': key } })).data)
+  },
+  async exportResult(job: GtsJob, admin = false): Promise<Blob> {
+    return (await apiClient.get<Blob>(`${admin ? '/admin' : ''}/gts-draw/${encodeURIComponent(job.order_id)}/export`, { responseType: 'blob' })).data
   },
   async sendSecret(job: GtsJob, envelope: Awaited<ReturnType<typeof encryptGtsAccounts>>) {
     await apiClient.post(`/gts-draw/${encodeURIComponent(job.order_id)}/secret`, { generation: job.generation, envelope })
