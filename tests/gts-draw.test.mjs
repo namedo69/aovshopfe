@@ -63,20 +63,35 @@ test('GTS page polls silently, labels accounts and never persists plaintext to b
   assert.match(source, /Vẽ GS chưa được hỗ trợ/)
 })
 
-test('per-account rewards render separately, including legacy unknown details', async () => {
+test('account rewards render in one compact scrollable table with legacy unknown details', async () => {
   const { default: Component } = await server.ssrLoadModule('/src/components/GtsAccountRewards.vue')
-  const render = account => renderToString(createSSRApp({ render: () => h(Component, { account }) }))
-  const html = await render({ index: 2, state: 'completed', papers_used: 7, rewards: {
+  const render = accounts => renderToString(createSSRApp({ render: () => h(Component, { accounts }) }))
+  const detailed = { index: 2, state: 'completed', papers_used: 7, rewards: {
     badges_total: 39, badges_from_draw: 35, badges_from_chests: 4, jackpot_count: 1,
     observed_rewards: [{ item_id: 31012646, quantity: 35 }], opened_chests: [{ item_id: 31012685, quantity: 1 }],
-    rare_rewards: [{ item_id: 31012677, quantity: 1 }] } })
-  for (const text of ['Tài khoản #2', 'Hoàn tất', '7 giấy', '39', '31012646 × 35', '31012685 × 1', '31012677 × 1']) assert.ok(html.includes(text), text)
-  const legacy = await render({ index: 1, state: 'completed', papers_used: 3 })
+    rare_rewards: [{ item_id: 31012677, quantity: 1 }] } }
+  const html = await render([detailed, { index: 1, state: 'needs_review', papers_used: 3 }])
+  for (const text of ['#2', 'Hoàn tất', '39', '35+4', '31012646 × 35', '31012685 × 1', '31012677 × 1', 'Cần đối soát']) assert.ok(html.includes(text), text)
+  assert.equal((html.match(/<table\b/g) || []).length, 1)
+  assert.equal((html.match(/<tbody[\s\S]*?<\/tbody>/g) || []).length, 1)
+  const body = html.match(/<tbody[\s\S]*?<\/tbody>/)[0]
+  assert.equal((body.match(/<tr\b/g) || []).length, 2)
+  assert.match(html, /max-h-\[28rem\] overflow-auto/)
+  assert.match(html, /sticky top-0/)
+  assert.match(html, /scope="row"/)
+  assert.match(html, /colspan="5"/)
+  assert.match(html, /<details\b/)
+  assert.doesNotMatch(html, /<details[^>]*\bopen(?:[\s=>])/)
+  const legacy = await render([{ index: 1, state: 'completed', papers_used: 3 }])
   assert.match(legacy, /Bản PC cũ chưa gửi chi tiết/)
-  assert.doesNotMatch(legacy, /Huy hiệu:/)
+  assert.match(legacy, /Chưa có chi tiết \(PC cũ\)/)
+  assert.doesNotMatch(legacy, /<strong>0<\/strong>/)
   const page = await readFile(new URL('../src/pages/orders/GtsDrawPage.vue', import.meta.url), 'utf8')
-  assert.match(page, /GtsAccountRewards v-for="account in job.rewards.accounts"/)
-  assert.match(page, /thứ tự dòng/)
+  assert.match(page, /GtsAccountRewards v-if="job.rewards.accounts\?\.length" :accounts="job.rewards.accounts"/)
+  assert.doesNotMatch(page, /GtsAccountRewards v-for/)
+  const many = await render(Array.from({ length: 100 }, (_, i) => ({ ...detailed, index: i + 1 })))
+  assert.equal((many.match(/<table\b/g) || []).length, 1)
+  assert.equal((many.match(/scope="row"/g) || []).length, 100)
 })
 
 const draftText = 'alpha|SYNTHETIC_SECRET_A\nbeta|SYNTHETIC_SECRET_B'

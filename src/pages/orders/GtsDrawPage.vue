@@ -1,12 +1,12 @@
 <template>
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+  <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-8 space-y-6">
     <header>
       <p class="text-xs font-bold uppercase text-purple-600">Dịch vụ qua PC · TLTTool.com</p>
       <h1 class="text-3xl font-extrabold text-slate-900 mt-1">Vẽ GTS — Giấy Tuyệt Sắc</h1>
       <p class="text-sm text-slate-500 mt-2">Tính tiền theo tài khoản. PC v5 vẽ x5 khi đủ giấy, vét phần dư x1; vẽ hết GTS có sẵn đầu phiên, không mua thêm giấy. Vẽ GS chưa được hỗ trợ.</p>
     </header>
     <p v-if="message" role="status" class="p-4 rounded-xl bg-slate-100 text-sm">{{ message }}</p>
-    <div class="grid lg:grid-cols-2 gap-6 items-start">
+    <div class="grid xl:grid-cols-[340px_minmax(0,1fr)] gap-6 items-start">
       <form @submit.prevent="submit" class="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
         <h2 class="font-bold">Nhập tài khoản & thanh toán</h2>
         <p v-if="loadingProducts" class="text-sm text-slate-500">Đang tải dịch vụ...</p>
@@ -30,7 +30,7 @@
         <p v-if="awaitingHandoff" role="status" class="text-sm text-amber-700">Đã thanh toán, đang chờ gửi danh sách cho PC. Giữ trang mở; không cần đặt đơn lại.</p>
         <button :disabled="busy || !selected || !!listError || !quantity || awaitingHandoff" class="rounded-xl bg-purple-600 text-white px-5 py-3 font-bold disabled:opacity-50">{{ busy ? 'Đang thanh toán...' : uncertainCheckout ? 'Xác nhận lại cùng đơn thanh toán' : 'Đặt đơn & thanh toán ví' }}</button>
       </form>
-      <section class="space-y-3">
+      <section class="min-w-0 space-y-3">
         <div class="flex items-center justify-between"><h2 class="font-bold">Tiến độ & phần thưởng {{ auth.isAdmin ? '(toàn bộ đơn)' : '' }}</h2><button @click="loadJobs" class="text-sm text-purple-600">Làm mới</button></div>
         <p v-if="jobsError" role="alert" class="text-sm text-rose-600">{{ jobsError }}</p>
         <p v-if="!jobs.length" class="text-sm text-slate-500">Chưa có đơn GTS.</p>
@@ -39,10 +39,7 @@
           <p class="text-sm"><strong>{{ job.done }} / {{ job.requested }}</strong> tài khoản hoàn tất · {{ job.rewards.papers_used || 0 }} giấy đã vẽ</p>
           <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-purple-500" :style="{ width: `${job.done / job.requested * 100}%` }" /></div>
           <p class="text-sm">Huy hiệu nhận: <strong>{{ job.rewards.badges_total || 0 }}</strong> · Phần thưởng hiếm: <strong>{{ job.rewards.jackpot_count || 0 }}</strong></p>
-          <div v-if="job.rewards.accounts?.length" class="space-y-2">
-            <p class="text-xs text-slate-500">Số # tương ứng thứ tự dòng trong danh sách đã gửi. Không hiển thị mật khẩu.</p>
-            <GtsAccountRewards v-for="account in job.rewards.accounts" :key="account.index" :account="account" />
-          </div>
+          <GtsAccountRewards v-if="job.rewards.accounts?.length" :accounts="job.rewards.accounts" />
           <details v-if="job.rewards.observed_rewards?.length" class="text-xs"><summary class="cursor-pointer">Chi tiết vật phẩm từ vẽ</summary><p v-for="reward in job.rewards.observed_rewards" :key="reward.item_id" class="mt-1">Vật phẩm {{ reward.item_id }} × {{ reward.quantity }}</p></details>
           <p v-if="job.state === 'needs_review'" class="text-xs text-amber-700">Có tài khoản/lượt vẽ cần đối soát. PC không tự gửi lại, không tự hoàn tiền.</p>
           <p v-if="handoffStatus[job.order_id]" role="status" class="text-xs text-purple-700">{{ handoffStatus[job.order_id] }}</p>
