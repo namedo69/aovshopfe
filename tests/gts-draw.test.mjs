@@ -27,13 +27,20 @@ test('GTS product has account billing metadata, no event code or paper quota fie
 })
 test('account parser rejects duplicates, invalid rows and out-of-range counts', () => {
   assert.deepEqual(parseGtsAccounts('alpha|SYNTHETIC|ignored\nbeta|SYNTHETIC'), [{ user: 'alpha', password: 'SYNTHETIC' }, { user: 'beta', password: 'SYNTHETIC' }])
-  for (const text of ['', 'user|', 'invalid', 'alpha|one\nALPHA|two', Array.from({ length: 101 }, (_, i) => `u${i}|SYNTHETIC`).join('\n')]) assert.throws(() => parseGtsAccounts(text))
+  for (const text of ['', 'user|', 'invalid', 'alpha|one\nALPHA|two', Array.from({ length: 10001 }, (_, i) => `u${i}|SYNTHETIC`).join('\n')]) assert.throws(() => parseGtsAccounts(text))
 })
 test('account input validation identifies original line without exposing credentials', () => {
   assert.throws(() => parseGtsAccounts('\nvalid|SYNTHETIC\nbroken'), /Dòng 3:/)
   assert.throws(() => parseGtsAccounts('alpha|SYNTHETIC\nALPHA|OTHER'), /Dòng 2:.*trùng/)
-  for (const input of ['alpha|   ', 'alpha|SYNTHETIC|extra\tfield', 'alpha|' + 'x'.repeat(201), 'u'.repeat(101) + '|SYNTHETIC', 'alpha|SYNTHETIC|' + 'x'.repeat(40000)]) assert.throws(() => parseGtsAccounts(input))
+  for (const input of ['alpha|   ', 'alpha|SYNTHETIC|extra\tfield', 'alpha|' + 'x'.repeat(201), 'u'.repeat(101) + '|SYNTHETIC', 'alpha|SYNTHETIC|' + 'x'.repeat(16 * 1024 * 1024)]) assert.throws(() => parseGtsAccounts(input))
   assert.deepEqual(parseGtsAccounts(' alpha| pass |extra  '), [{ user: 'alpha', password: ' pass ' }])
+})
+test('one order accepts 10000 accounts and retains trailing input fields', () => {
+  const text = Array.from({ length: 10000 }, (_, i) => `synthetic${i}|NOT_REAL|ghi chú ${i}  `).join('\r\n')
+  const rows = parseGtsAccounts(text)
+  assert.equal(rows.length, 10000)
+  assert.equal(rows.at(-1).user, 'synthetic9999')
+  assert.equal(rows.at(-1).password, 'NOT_REAL')
 })
 test('checkout rejects malformed lists and quantity mismatch before HTTP request', async () => {
   const before = calls.length

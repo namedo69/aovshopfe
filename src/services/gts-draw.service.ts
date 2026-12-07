@@ -22,8 +22,9 @@ export interface GtsJob {
   engine_stopped?: boolean
 }
 
+export const GTS_MAX_ACCOUNTS = 10000
 export function parseGtsAccounts(text: string) {
-  if (new TextEncoder().encode(text).length > 40000) throw new Error('Danh sách tài khoản quá dài (tối đa 40.000 byte).')
+  if (new TextEncoder().encode(text).length > 16 * 1024 * 1024) throw new Error('Danh sách tài khoản quá dài (tối đa 16 MiB).')
   const users = new Set<string>()
   const rows = text.split(/\r?\n/).flatMap((line, index) => {
     if (!line.trim()) return []
@@ -36,11 +37,17 @@ export function parseGtsAccounts(text: string) {
     users.add(user.toLowerCase())
     return [{ user, password }]
   })
-  if (!rows.length || rows.length > 100) throw new Error('Mỗi đơn từ 1 đến 100 tài khoản.')
+  if (!rows.length || rows.length > GTS_MAX_ACCOUNTS) throw new Error('Mỗi đơn từ 1 đến 10.000 tài khoản.')
   return rows
 }
 
-const base64 = (data: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(data)))
+const base64 = (data: ArrayBuffer) => {
+  const bytes = new Uint8Array(data), chunks: string[] = []
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 0x8000)))
+  }
+  return btoa(chunks.join(''))
+}
 export async function encryptGtsAccounts(job: GtsJob, text: string) {
   if (!job.public_key) throw new Error('Đơn chưa sẵn sàng nhận danh sách. Vui lòng thử lại sau.')
   const accounts = parseGtsAccounts(text)

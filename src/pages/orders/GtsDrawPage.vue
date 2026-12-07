@@ -66,7 +66,7 @@ import GtsAccountRewards from '@/components/GtsAccountRewards.vue'
 import GtsResultDownload from '@/components/GtsResultDownload.vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { productService } from '@/services/product.service'
-import { encryptGtsAccounts, parseGtsAccounts, gtsDrawService, type GtsJob } from '@/services/gts-draw.service'
+import { encryptGtsAccounts, parseGtsAccounts, gtsDrawService, GTS_MAX_ACCOUNTS, type GtsJob } from '@/services/gts-draw.service'
 import { walletService } from '@/services/wallet.service'
 import { useAuthStore } from '@/stores/auth'
 import { formatVND } from '@/utils/format'
@@ -109,7 +109,7 @@ function hasDraft(id: string) { return !!handoffStatus.value[id] && handoff.has(
 const loadingProducts = ref(true), message = ref(''), jobsError = ref('')
 const selected = computed(() => products.value.find(product => product.id === productId.value))
 const minimum = computed(() => selected.value?.minQuantity ?? 1)
-const maximum = computed(() => Math.min(selected.value?.maxQuantity ?? 100, 100))
+const maximum = computed(() => Math.min(selected.value?.maxQuantity ?? GTS_MAX_ACCOUNTS, GTS_MAX_ACCOUNTS))
 const subtotal = computed(() => (selected.value?.price || 0) * (Number.isSafeInteger(quantity.value) ? quantity.value : 0))
 const estimate = computed(() => auth.isAdmin ? 0 : Math.round((selected.value?.price || 0) * (100 - auth.userTierDiscount) / 100) * quantity.value)
 const labels: Record<string, string> = { queued: 'Đang chờ', claimed: 'Đã tiếp nhận', running: 'Đang vẽ', completed: 'Hoàn tất', needs_review: 'Cần kiểm tra' }

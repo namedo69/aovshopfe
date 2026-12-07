@@ -14,7 +14,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr v-for="account in accounts" :key="account.index" class="align-top even:bg-slate-50 hover:bg-purple-50/50">
+          <tr v-for="account in visibleAccounts" :key="account.index" class="align-top even:bg-slate-50 hover:bg-purple-50/50">
             <th scope="row" class="px-3 py-2 font-mono font-semibold text-slate-800 whitespace-nowrap">#{{ account.index }}</th>
             <td class="px-3 py-2 whitespace-nowrap"><span :class="account.state === 'completed' ? 'text-emerald-700' : account.state === 'needs_review' ? 'text-amber-700' : 'text-purple-700'">{{ labels[account.state] || account.state }}</span></td>
             <td class="px-3 py-2 text-right tabular-nums">{{ account.papers_used }}</td>
@@ -39,14 +39,24 @@
         </tbody>
       </table>
     </div>
+    <div v-if="accounts.length > pageSize" class="flex items-center gap-3 text-xs">
+      <button type="button" :disabled="currentPage <= 1" @click="page = currentPage - 1" class="rounded border px-3 py-1 disabled:opacity-40">Trước</button>
+      <span>Trang {{ currentPage }} / {{ totalPages }} · {{ accounts.length }} tài khoản</span>
+      <button type="button" :disabled="currentPage >= totalPages" @click="page = currentPage + 1" class="rounded border px-3 py-1 disabled:opacity-40">Sau</button>
+    </div>
     <p class="text-xs text-slate-500">Số # theo thứ tự danh sách tài khoản. Bấm phần thưởng để xem đầy đủ.</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { GtsAccountResult, GtsRewardItem } from '@/services/gts-draw.service'
+import { computed, ref } from 'vue'
 import { gtsRewardName } from '@/utils/gts-rewards'
-defineProps<{ accounts: GtsAccountResult[] }>()
+const props = defineProps<{ accounts: GtsAccountResult[] }>()
+const pageSize = 100, page = ref(1)
+const totalPages = computed(() => Math.max(1, Math.ceil(props.accounts.length / pageSize)))
+const currentPage = computed(() => Math.min(page.value, totalPages.value))
+const visibleAccounts = computed(() => props.accounts.slice((currentPage.value - 1) * pageSize, currentPage.value * pageSize))
 function itemSummary(items: GtsRewardItem[] = []) {
   return items.map(item => `${gtsRewardName(item)} × ${item.quantity}`).join(' · ')
 }
