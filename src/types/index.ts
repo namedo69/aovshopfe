@@ -138,6 +138,8 @@ export interface Order {
   id: string
   orderCode: string
   canDeleteBuffLike?: boolean
+  canDeleteGts?: boolean
+  gtsDrawFeedback?: { state: string; done: number; requested: number; generation: number; reward_seq: number; engine_stopped: boolean; final_bag_clean: boolean; papers_used: number }
   buffLikeFeedback?: { state: string; done: number; requested: number; generation?: number; engine_status?: string; engine_message?: string }
   user?: { id?: string; email?: string; name?: string } | null
   status: OrderStatus

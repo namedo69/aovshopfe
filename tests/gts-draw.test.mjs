@@ -169,3 +169,24 @@ test('overlapping refreshes cannot send twice; disposing during encryption preve
   assert.equal(sends, 0)
   assert.equal(handoff.size, 0)
 })
+
+test('admin GTS resolution uses generation/report fencing and one atomic refund endpoint', async () => {
+  const input = { action: 'refunded', generation: 3, rewardSeq: 12, oldEngineStopped: true, reason: 'Synthetic stopped PC' }
+  await gtsDrawService.resolveOrder('order-1', input)
+  assert.equal(calls.at(-1).url, '/admin/gts-draw/order-1/resolve')
+  assert.deepEqual(JSON.parse(calls.at(-1).data), input)
+  await gtsDrawService.deleteOrder('order-1')
+  assert.equal(calls.at(-1).method, 'delete')
+  assert.equal(calls.at(-1).url, '/admin/gts-draw/order-1')
+  const { mapBackendOrder } = await server.ssrLoadModule('/src/services/order.service.ts')
+  const feedback = { requested: 100, done: 0, generation: 0, reward_seq: 1, engine_stopped: true }
+  const mapped = mapBackendOrder({ id: 'o1', gts_draw_feedback: feedback, can_delete_gts: true })
+  assert.deepEqual(mapped.gtsDrawFeedback, feedback)
+  assert.equal(mapped.canDeleteGts, true)
+  const source = await readFile(new URL('../src/pages/admin/AdminOrdersPage.vue', import.meta.url), 'utf8')
+  assert.match(source, /gtsDrawService.resolveOrder/)
+  assert.match(source, /rewardSeq: selectedOrder.value.gtsDrawFeedback.reward_seq/)
+  assert.match(source, /gtsEngineStopped.value/)
+  assert.match(source, /order.canDeleteGts/)
+  assert.match(source, /Đơn GTS cần đối soát riêng từng đơn/)
+})

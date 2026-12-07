@@ -88,6 +88,8 @@ export function mapBackendOrder(raw: any): Order {
     id: raw.id,
     orderCode,
     canDeleteBuffLike: raw.can_delete_buff_like === true,
+    canDeleteGts: raw.can_delete_gts === true,
+    gtsDrawFeedback: raw.gts_draw_feedback ?? undefined,
     buffLikeFeedback: raw.buff_like_feedback ?? undefined,
     user,
     status: raw.status || 'queued',

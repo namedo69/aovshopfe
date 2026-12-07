@@ -41,6 +41,12 @@ export async function encryptGtsAccounts(job: GtsJob, text: string) {
 }
 
 export const gtsDrawService = {
+  async resolveOrder(orderId: string, input: { action: 'completed' | 'refunded'; generation: number; rewardSeq: number; oldEngineStopped: true; reason: string }) {
+    await apiClient.post(`/admin/gts-draw/${encodeURIComponent(orderId)}/resolve`, input)
+  },
+  async deleteOrder(orderId: string) {
+    await apiClient.delete(`/admin/gts-draw/${encodeURIComponent(orderId)}`)
+  },
   async getJobs(admin = false): Promise<GtsJob[]> {
     return (await apiClient.get<GtsJob[]>(admin ? '/admin/gts-draw/jobs' : '/gts-draw/jobs')).data.map(job => ({ ...job, id: job.order_id }))
   },

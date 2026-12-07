@@ -359,7 +359,7 @@
             <td class="py-4 px-6 text-right space-x-2">
               <!-- Duyệt hoàn thành khi đơn queued/sending/processing -->
               <button
-                v-if="['queued', 'sending', 'processing'].includes(order.status) || (order.buffLikeFeedback && order.status === 'failed')"
+                v-if="['queued', 'sending', 'processing'].includes(order.status) || ((order.buffLikeFeedback || order.gtsDrawFeedback) && order.status === 'failed')"
                 @click="openStatusModal(order, 'completed')"
                 class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
               >
@@ -374,6 +374,7 @@
               >
                 Lỗi & Hoàn Tiền
               </button>
+              <button v-if="order.canDeleteGts" @click="deleteGtsOrder(order)" :disabled="isSubmitting" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-100">Xóa GTS</button>
             </td>
           </tr>
         </tbody>
@@ -418,6 +419,14 @@
             </div>
           </div>
 
+          <div v-if="selectedOrder?.gtsDrawFeedback" class="p-3 rounded-xl border border-purple-200 bg-purple-50 text-xs text-purple-900 space-y-3">
+            <p class="font-semibold">Đối soát đơn GTS</p>
+            <p>Đã ghi nhận {{ selectedOrder.gtsDrawFeedback.done }}/{{ selectedOrder.gtsDrawFeedback.requested }} tài khoản · {{ selectedOrder.gtsDrawFeedback.papers_used }} giấy. PC báo: {{ selectedOrder.gtsDrawFeedback.engine_stopped ? 'đã dừng' : 'chưa xác nhận dừng' }}.</p>
+            <p>Web không ra lệnh dừng game. Hãy dừng an toàn/đóng PC của đơn này và kiểm tra không còn lượt đang chạy trước khi xác nhận. Không ghi mật khẩu vào lý do.</p>
+            <p v-if="modalAction === 'refund_direct'">Đóng đơn và hoàn <strong>toàn bộ tiền đơn</strong> vào ví khách, không chạy bù. Đơn 0đ sẽ hoàn 0đ. Sau khi đóng mới có thể xóa.</p>
+            <p v-else>Chỉ hoàn thành khi đủ toàn bộ tài khoản, PC báo đã dừng và túi cuối sạch. Không tự sửa số tài khoản đã hoàn tất.</p>
+            <label class="flex items-start gap-2"><input v-model="gtsEngineStopped" type="checkbox" required /><span>Tôi đã kiểm tra PC của đơn này đã dừng hoàn toàn, không còn lệnh đang chạy/chờ gửi.</span></label>
+          </div>
           <div v-if="selectedOrder?.buffLikeFeedback" class="p-3 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900 space-y-3">
             <p class="font-semibold">Đối soát đơn Buff Like</p>
             <p>Web không tự dừng engine. Hãy dừng đơn trong engine và kiểm tra kết quả trước khi xác nhận. Không dùng nút “Dừng nhận” để thay cho dừng engine.</p>
@@ -458,7 +467,7 @@
             </button>
             <button
               type="submit"
-              :disabled="isSubmitting || actionReason.trim().length < 5 || !buffResolutionValid"
+                :disabled="isSubmitting || actionReason.trim().length < 5 || !buffResolutionValid || !gtsResolutionValid"
               :class="[
                 'px-5 py-2 rounded-xl text-white font-medium text-sm transition shadow-sm disabled:opacity-50 flex items-center gap-1.5 cursor-pointer',
                 modalAction === 'refund_direct' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-sky-600 hover:bg-sky-700'
@@ -538,6 +547,7 @@ import { ShoppingCart, RotateCcw, Loader2, Search, Copy, CheckSquare, CheckCircl
 import AdminPagination from '@/components/common/AdminPagination.vue'
 import { adminService } from '@/services/admin.service'
 import { buffLikeService } from '@/services/buff-like.service'
+import { gtsDrawService } from '@/services/gts-draw.service'
 import { createTableRefresh, reconcileTableRows } from '@/utils/table-refresh'
 import { useSocket } from '@/services/socket'
 import type { Order, OrderStatus } from '@/types'
@@ -573,6 +583,12 @@ const targetStatus = ref<string>('completed')
 const actionReason = ref('')
 const buffConfirmedDone = ref(0)
 const buffEngineStopped = ref(false)
+const gtsEngineStopped = ref(false)
+const gtsResolutionValid = computed(() => {
+  const feedback = selectedOrder.value?.gtsDrawFeedback
+  return !feedback || (gtsEngineStopped.value && Number.isInteger(feedback.generation) && Number.isInteger(feedback.reward_seq) &&
+    (modalAction.value === 'refund_direct' || (feedback.done === feedback.requested && feedback.engine_stopped && feedback.final_bag_clean)))
+})
 const buffResolutionValid = computed(() => {
   const feedback = selectedOrder.value?.buffLikeFeedback
   if (!feedback) return true
@@ -846,14 +862,16 @@ onUnmounted(() => {
 
 const prepareOrderAction = async (order: Order): Promise<boolean> => {
   buffEngineStopped.value = false
+  gtsEngineStopped.value = false
   try {
     // Refresh progress + fencing generation before operator reconciliation.
-    selectedOrder.value = order.buffLikeFeedback || order.items.some(item => item.inputs?.productType === 'buff_like')
+    selectedOrder.value = order.buffLikeFeedback || order.gtsDrawFeedback || order.items.some(item => ['buff_like','gts_draw'].includes(item.inputs?.productType))
       ? await adminService.getOrderById(order.id) : order
     buffConfirmedDone.value = selectedOrder.value.buffLikeFeedback?.done ?? 0
     if (selectedOrder.value.buffLikeFeedback && !Number.isInteger(selectedOrder.value.buffLikeFeedback.generation)) {
       throw new Error('Backend cần cập nhật chức năng đối soát Buff Like trước khi hoàn thành/hoàn tiền.')
     }
+    if (order.items.some(item => item.inputs?.productType === 'gts_draw') && !selectedOrder.value.gtsDrawFeedback) throw new Error('Backend chưa có chức năng đối soát GTS; không dùng luồng xử lý chung.')
     return true
   } catch (err: any) {
     showAlert(err.message || 'Không tải được đơn để đối soát', 'error')
@@ -872,17 +890,24 @@ const openStatusModal = async (order: Order, status: string) => {
 const openRefundDirectModal = async (order: Order) => {
   if (!await prepareOrderAction(order)) return
   modalAction.value = 'refund_direct'
-  actionReason.value = selectedOrder.value?.buffLikeFeedback
+  actionReason.value = selectedOrder.value?.gtsDrawFeedback
+    ? 'Đã đối soát và dừng PC GTS, đóng đơn và hoàn toàn bộ tiền vào ví khách'
+    : selectedOrder.value?.buffLikeFeedback
     ? 'Đã đối soát và dừng engine Buff Like, hoàn toàn bộ tiền vào ví khách'
     : 'Code sự kiện không hợp lệ hoặc hết hạn, hoàn tiền vào ví'
   isModalOpen.value = true
 }
 
 const handleConfirmAction = async () => {
-  if (!selectedOrder.value || isSubmitting.value || !buffResolutionValid.value) return
+  if (!selectedOrder.value || isSubmitting.value || !buffResolutionValid.value || !gtsResolutionValid.value) return
   isSubmitting.value = true
   try {
-    if (selectedOrder.value.buffLikeFeedback) {
+    if (selectedOrder.value.gtsDrawFeedback) {
+      const action = modalAction.value === 'refund_direct' ? 'refunded' : 'completed'
+      await gtsDrawService.resolveOrder(selectedOrder.value.id, { action, generation: selectedOrder.value.gtsDrawFeedback.generation,
+        rewardSeq: selectedOrder.value.gtsDrawFeedback.reward_seq, oldEngineStopped: true, reason: actionReason.value.trim() })
+      showAlert(action === 'refunded' ? `Đã đóng đơn GTS và hoàn ${formatVND(selectedOrder.value.finalAmount)} vào ví khách.` : 'Đã hoàn thành đơn GTS đủ tài khoản.')
+    } else if (selectedOrder.value.buffLikeFeedback) {
       const action = modalAction.value === 'refund_direct' ? 'refunded' : 'completed'
       await buffLikeService.resolveOrder(selectedOrder.value.id, {
         action, generation: selectedOrder.value.buffLikeFeedback.generation!,
@@ -914,8 +939,19 @@ const handleConfirmAction = async () => {
 }
 
 // Bulk Action handlers
+const deleteGtsOrder = async (order: Order) => {
+  if (isSubmitting.value || !window.confirm(`Xóa đơn ${order.orderCode} đã đóng? Chỉ ẩn đơn, không hoàn tiền thêm và không xóa journal PC.`)) return
+  isSubmitting.value = true
+  try { await gtsDrawService.deleteOrder(order.id); showAlert('Đã xóa đơn GTS khỏi danh sách.'); await loadOrders({ silent: true }) }
+  catch (error: any) { showAlert(error.response?.data?.error?.message || 'Không xóa được đơn GTS.', 'error') }
+  finally { isSubmitting.value = false }
+}
 const openBulkStatusModal = (action: 'completed' | 'refund') => {
   if (selectedOrderIds.value.length === 0) return
+  if (ordersList.value.some(order => selectedOrderIds.value.includes(order.id) && order.gtsDrawFeedback)) {
+    showAlert('Đơn GTS cần đối soát riêng từng đơn; dùng nút trên từng dòng, không xử lý hàng loạt.', 'error')
+    return
+  }
   if (ordersList.value.some(order => selectedOrderIds.value.includes(order.id) && order.buffLikeFeedback)) {
     showAlert('Đơn Buff Like cần đối soát riêng từng đơn. Bỏ chọn đơn Buff Like và dùng nút Hoàn thành / Lỗi & Hoàn tiền trên từng dòng.', 'error')
     return
