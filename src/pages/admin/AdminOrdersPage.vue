@@ -7,11 +7,11 @@
       </div>
 
       <button
-        @click="loadOrders"
-        :disabled="isLoading"
+        @click="loadOrders()"
+        :disabled="isRefreshing"
         class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 transition cursor-pointer"
       >
-        <RotateCcw :class="['w-3.5 h-3.5', isLoading && 'animate-spin text-sky-600']" />
+        <RotateCcw :class="['w-3.5 h-3.5', isRefreshing && 'animate-spin text-sky-600']" />
         <span>Làm mới</span>
       </button>
     </div>
@@ -50,7 +50,7 @@
         <!-- Các nút thao tác nhanh -->
         <div class="flex items-center gap-2.5 w-full md:w-auto justify-end">
           <button
-            @click="loadChungSucStatus"
+            @click="loadChungSucStatus()"
             :disabled="isLoadingCS"
             title="Làm mới số dư ví đối tác"
             class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 transition border border-white/10 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -538,11 +538,13 @@ import { ShoppingCart, RotateCcw, Loader2, Search, Copy, CheckSquare, CheckCircl
 import AdminPagination from '@/components/common/AdminPagination.vue'
 import { adminService } from '@/services/admin.service'
 import { buffLikeService } from '@/services/buff-like.service'
+import { createTableRefresh, reconcileTableRows } from '@/utils/table-refresh'
 import { useSocket } from '@/services/socket'
 import type { Order, OrderStatus } from '@/types'
 
 const ordersList = ref<Order[]>([])
 const isLoading = ref(false)
+const isRefreshing = ref(false)
 const isSubmitting = ref(false)
 const alertMessage = ref('')
 const alertType = ref<'success' | 'error'>('success')
@@ -677,9 +679,8 @@ const showAlert = (msg: string, type: 'success' | 'error' = 'success') => {
   }, 4000)
 }
 
-const loadOrders = async () => {
-  isLoading.value = true
-  try {
+const ordersRefresh = createTableRefresh({
+  fetch: () => {
     const params: Record<string, any> = {
       page: currentPage.value,
       limit: pageSize.value,
@@ -688,15 +689,26 @@ const loadOrders = async () => {
     if (statusParam) params.status = statusParam
     if (searchQuery.value.trim()) params.search = searchQuery.value.trim()
 
-    const result = await adminService.getOrders(params)
-    ordersList.value = result.data
+    return adminService.getOrders(params)
+  },
+  apply: (result) => {
+    ordersList.value = reconcileTableRows(ordersList.value, result.data)
     totalItems.value = result.pagination.total
     totalPages.value = result.pagination.totalPages
-  } catch (err: any) {
+  },
+  onError: (err: any) => {
     showAlert('Không thể tải danh sách đơn hàng: ' + (err.message || ''), 'error')
-  } finally {
-    isLoading.value = false
-  }
+  },
+  onBusy: (busy, showLoading) => {
+    isRefreshing.value = busy
+    isLoading.value = showLoading
+  },
+})
+
+const loadOrders = (options: { silent?: boolean } = {}) => ordersRefresh.run(options.silent)
+
+const refreshOrdersInBackground = () => {
+  if (!isRefreshing.value && !isSubmitting.value) void loadOrders({ silent: true })
 }
 
 // Khi đổi filter hoặc page size -> reset về trang 1 và load lại
@@ -745,8 +757,11 @@ const dispatchModeDescriptions: Record<string, string> = {
   api_only: 'Chỉ gửi qua API đối tác (chungsuc.io.vn, trừ Xu trực tiếp)',
 }
 
-const loadChungSucStatus = async () => {
-  isLoadingCS.value = true
+let isRefreshingCS = false
+const loadChungSucStatus = async (options: { silent?: boolean } = {}) => {
+  if (isRefreshingCS) return
+  isRefreshingCS = true
+  if (!options.silent) isLoadingCS.value = true
   try {
     const data = await adminService.getChungSucProvider()
     csProvider.value = data.provider
@@ -758,6 +773,7 @@ const loadChungSucStatus = async () => {
   } catch (err) {
     console.warn('Lỗi lấy thông tin ChungSuc:', err)
   } finally {
+    isRefreshingCS = false
     isLoadingCS.value = false
   }
 }
@@ -815,15 +831,17 @@ onMounted(() => {
   // Polling dự phòng mỗi 10 giây nếu có đơn đang chạy
   adminOrdersPollTimer = setInterval(() => {
     const hasRunning = ordersList.value.some(o => ['queued', 'sending', 'processing'].includes(o.status))
-    if (hasRunning && !isLoading.value && !isSubmitting.value) {
-      loadOrders()
-      loadChungSucStatus()
+    if (hasRunning && !isSubmitting.value) {
+      refreshOrdersInBackground()
+      void loadChungSucStatus({ silent: true })
     }
   }, 10000)
 })
 
 onUnmounted(() => {
   if (adminOrdersPollTimer) clearInterval(adminOrdersPollTimer)
+  if (searchTimeout) clearTimeout(searchTimeout)
+  ordersRefresh.cancel()
 })
 
 const prepareOrderAction = async (order: Order): Promise<boolean> => {
@@ -886,7 +904,7 @@ const handleConfirmAction = async () => {
       showAlert(`Đã báo lỗi và hoàn ${formatVND(selectedOrder.value.finalAmount)} vào ví khách thành công!`)
     }
     isModalOpen.value = false
-    await loadOrders()
+    await loadOrders({ silent: true })
   } catch (err: any) {
     const msg = err.response?.data?.error?.message || err.message || 'Lỗi xử lý đơn'
     showAlert(msg, 'error')
@@ -929,7 +947,7 @@ const handleConfirmBulkAction = async () => {
 
     isBulkModalOpen.value = false
     clearSelection()
-    await loadOrders()
+    await loadOrders({ silent: true })
   } catch (err: any) {
     const msg = err.response?.data?.error?.message || err.message || 'Lỗi xử lý hàng loạt'
     showAlert(msg, 'error')
