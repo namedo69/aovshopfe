@@ -40,7 +40,7 @@
           <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-purple-500" :style="{ width: `${job.done / job.requested * 100}%` }" /></div>
           <p class="text-sm">Huy hiệu nhận: <strong>{{ job.rewards.badges_total || 0 }}</strong> · Phần thưởng hiếm: <strong>{{ job.rewards.jackpot_count || 0 }}</strong></p>
           <GtsAccountRewards v-if="job.rewards.accounts?.length" :accounts="job.rewards.accounts" />
-          <details v-if="job.rewards.observed_rewards?.length" class="text-xs"><summary class="cursor-pointer">Chi tiết vật phẩm từ vẽ</summary><p v-for="reward in job.rewards.observed_rewards" :key="reward.item_id" class="mt-1">Vật phẩm {{ reward.item_id }} × {{ reward.quantity }}</p></details>
+          <details v-if="job.rewards.observed_rewards?.length" class="text-xs"><summary class="cursor-pointer">Chi tiết vật phẩm từ vẽ</summary><p v-for="reward in job.rewards.observed_rewards" :key="reward.item_id" class="mt-1">{{ gtsRewardName(reward) }} × {{ reward.quantity }}</p></details>
           <p v-if="job.state === 'needs_review'" class="text-xs text-amber-700">Có tài khoản/lượt vẽ cần đối soát. PC không tự gửi lại, không tự hoàn tiền.</p>
           <p v-if="handoffStatus[job.order_id]" role="status" class="text-xs text-purple-700">{{ handoffStatus[job.order_id] }}</p>
           <button v-if="job.public_key && !job.secret_submitted && !hasDraft(job.order_id)" @click="openSecret(job)" class="text-sm font-bold text-purple-600">Gửi {{ job.requested }} tài khoản được mã hóa cho PC</button>
@@ -71,6 +71,7 @@ import { useAuthStore } from '@/stores/auth'
 import { formatVND } from '@/utils/format'
 import { reconcileTableRows } from '@/utils/table-refresh'
 import { createGtsHandoff } from '@/utils/gts-handoff'
+import { gtsRewardName } from '@/utils/gts-rewards'
 import type { Product } from '@/types'
 
 const auth = useAuthStore()

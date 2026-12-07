@@ -71,7 +71,9 @@ test('account rewards render in one compact scrollable table with legacy unknown
     observed_rewards: [{ item_id: 31012646, quantity: 35 }], opened_chests: [{ item_id: 31012685, quantity: 1 }],
     rare_rewards: [{ item_id: 31012677, quantity: 1 }] } }
   const html = await render([detailed, { index: 1, state: 'needs_review', papers_used: 3 }])
-  for (const text of ['#2', 'Hoàn tất', '39', '35+4', '31012646 × 35', '31012685 × 1', '31012677 × 1', 'Cần đối soát']) assert.ok(html.includes(text), text)
+  for (const text of ['#2', 'Hoàn tất', '39', '35+4', 'Chưa có tên vật phẩm × 35', 'Chưa có tên vật phẩm × 1', 'Cần đối soát']) assert.ok(html.includes(text), text)
+  assert.doesNotMatch(html, /31012646|31012685|31012677/)
+  assert.match(html, /Có vật phẩm chưa được PC gửi tên/)
   assert.equal((html.match(/<table\b/g) || []).length, 1)
   assert.equal((html.match(/<tbody[\s\S]*?<\/tbody>/g) || []).length, 1)
   const body = html.match(/<tbody[\s\S]*?<\/tbody>/)[0]
@@ -92,6 +94,28 @@ test('account rewards render in one compact scrollable table with legacy unknown
   const many = await render(Array.from({ length: 100 }, (_, i) => ({ ...detailed, index: i + 1 })))
   assert.equal((many.match(/<table\b/g) || []).length, 1)
   assert.equal((many.match(/scope="row"/g) || []).length, 100)
+})
+
+test('web displays PC monthly names verbatim as escaped text, never translates IDs', async () => {
+  const { default: Component } = await server.ssrLoadModule('/src/components/GtsAccountRewards.vue')
+  const { gtsRewardName } = await server.ssrLoadModule('/src/utils/gts-rewards.ts')
+  const render = item_name => renderToString(createSSRApp({ render: () => h(Component, { accounts: [{
+    index: 1, state: 'completed', papers_used: 1,
+    rewards: { observed_rewards: [{ item_id: 31012677, quantity: 2, item_name }] },
+  }] }) }))
+  assert.match(await render('Tên phần thưởng tháng 12'), /Tên phần thưởng tháng 12 × 2/)
+  assert.match(await render('Tên phần thưởng tháng 1'), /Tên phần thưởng tháng 1 × 2/)
+  assert.doesNotMatch(await render('Tên phần thưởng tháng 12'), /31012677|\bID\b/)
+  const html = await render('<img src=x onerror=alert(1)>')
+  assert.ok(html.includes('&lt;img'))
+  assert.doesNotMatch(html, /<img/)
+  assert.equal(gtsRewardName({ item_id: 31012677, quantity: 1 }), 'Chưa có tên vật phẩm')
+  const helper = await readFile(new URL('../src/utils/gts-rewards.ts', import.meta.url), 'utf8')
+  assert.doesNotMatch(helper, /310126|Murad|ITEM_LABELS/)
+  const page = await readFile(new URL('../src/pages/orders/GtsDrawPage.vue', import.meta.url), 'utf8')
+  assert.match(page, /gtsRewardName\(reward\)/)
+  assert.doesNotMatch(page, /\{\{\s*reward\.item_id\s*\}\}/)
+  assert.doesNotMatch(page, /v-html/)
 })
 
 const draftText = 'alpha|SYNTHETIC_SECRET_A\nbeta|SYNTHETIC_SECRET_B'

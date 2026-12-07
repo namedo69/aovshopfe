@@ -1,11 +1,14 @@
 import { apiClient } from './api'
 import { mapBackendOrder } from './order.service'
 
+export interface GtsRewardItem {
+  item_id: number; quantity: number; item_name?: string
+}
 export interface GtsRewardDetails {
   papers_used?: number; badges_from_draw?: number; badges_from_chests?: number; badges_total?: number; jackpot_count?: number
-  observed_rewards?: { item_id: number; quantity: number }[]
-  opened_chests?: { item_id: number; quantity: number }[]
-  rare_rewards?: { item_id: number; quantity: number }[]
+  observed_rewards?: GtsRewardItem[]
+  opened_chests?: GtsRewardItem[]
+  rare_rewards?: GtsRewardItem[]
 }
 export interface GtsAccountResult {
   index: number; state: string; papers_used: number; rewards?: GtsRewardDetails

@@ -28,7 +28,7 @@
                 <details v-if="account.rewards[group.key]?.length" class="min-w-32 max-w-56">
                   <summary class="cursor-pointer truncate" :aria-label="`${group.label} của tài khoản #${account.index}: ${itemSummary(account.rewards[group.key])}`">{{ itemSummary(account.rewards[group.key]) }}</summary>
                   <ul class="mt-2 space-y-1">
-                    <li v-for="reward in account.rewards[group.key]" :key="reward.item_id" class="whitespace-nowrap">Vật phẩm {{ reward.item_id }} × {{ reward.quantity }}</li>
+                    <li v-for="reward in account.rewards[group.key]" :key="reward.item_id" class="whitespace-nowrap">{{ gtsRewardName(reward) }} × {{ reward.quantity }}</li>
                   </ul>
                 </details>
                 <span v-else class="text-slate-400" aria-label="Chưa ghi nhận">—</span>
@@ -39,16 +39,18 @@
         </tbody>
       </table>
     </div>
-    <p class="text-xs text-slate-500">Số # theo thứ tự dòng đã gửi. Huy hiệu: tổng (từ vẽ + từ rương). Bấm vật phẩm để xem đầy đủ; cuộn ngang nếu bảng chưa vừa màn hình.</p>
+    <p class="text-xs text-slate-500">Số # theo thứ tự dòng đã gửi. Huy hiệu: tổng (từ vẽ + từ rương). Tên vật phẩm do PC gửi tại thời điểm chạy. Bấm vật phẩm để xem đầy đủ; cuộn ngang nếu bảng chưa vừa màn hình.</p>
+    <p v-if="accounts.some(account => groups.some(group => account.rewards?.[group.key]?.some(item => !item.item_name?.trim())))" class="text-xs text-amber-700">Có vật phẩm chưa được PC gửi tên. Web không tự suy đoán tên phần thưởng.</p>
     <p v-if="accounts.some(account => !account.rewards)" class="text-xs text-amber-700">Bản PC cũ chưa gửi chi tiết phần thưởng; không suy ra từ tổng đơn.</p>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { GtsAccountResult } from '@/services/gts-draw.service'
+import type { GtsAccountResult, GtsRewardItem } from '@/services/gts-draw.service'
+import { gtsRewardName } from '@/utils/gts-rewards'
 defineProps<{ accounts: GtsAccountResult[] }>()
-function itemSummary(items: { item_id: number; quantity: number }[] = []) {
-  return items.map(item => `${item.item_id} × ${item.quantity}`).join(' · ')
+function itemSummary(items: GtsRewardItem[] = []) {
+  return items.map(item => `${gtsRewardName(item)} × ${item.quantity}`).join(' · ')
 }
 const labels: Record<string, string> = { running: 'Đang xử lý', completed: 'Hoàn tất', needs_review: 'Cần đối soát' }
 const groups = [
