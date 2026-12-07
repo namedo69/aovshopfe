@@ -9,6 +9,7 @@ after(() => server.close())
 const { mapBackendProduct } = await server.ssrLoadModule('/src/services/product.service.ts')
 const { parseGtsAccounts, encryptGtsAccounts, gtsDrawService } = await server.ssrLoadModule('/src/services/gts-draw.service.ts')
 const { apiClient } = await server.ssrLoadModule('/src/services/api.ts')
+const { createGtsHandoff } = await server.ssrLoadModule('/src/utils/gts-handoff.ts')
 const calls = []
 apiClient.defaults.adapter = async config => {
   calls.push(config)
@@ -58,4 +59,113 @@ test('GTS page polls silently, labels accounts and never persists plaintext to b
   assert.match(source, /accountText.value = ''/)
   assert.doesNotMatch(source, /localStorage|sessionStorage|console\.log/)
   assert.match(source, /Vẽ GS chưa được hỗ trợ/)
+})
+
+const draftText = 'alpha|SYNTHETIC_SECRET_A\nbeta|SYNTHETIC_SECRET_B'
+const syntheticJob = (overrides = {}) => ({ order_id: 'paid-order', generation: 0, requested: 2,
+  state: 'claimed', status: 'processing', secret_submitted: false,
+  public_key: { kty: 'RSA', n: 'synthetic-modulus', e: 'AQAB' }, ...overrides })
+const syntheticEnvelope = { algorithm: 'RSA-OAEP-256+A256GCM', wrappedKey: 'wrapped', iv: 'iv', ciphertext: 'encrypted' }
+
+test('pre-payment list derives quantity, validates before payment and stays out of checkout body', async () => {
+  const source = await readFile(new URL('../src/pages/orders/GtsDrawPage.vue', import.meta.url), 'utf8')
+  assert.match(source, /textarea v-model="checkoutText"/)
+  assert.doesNotMatch(source, /v-model.number="quantity"/)
+  assert.match(source, /parseGtsAccounts\(checkoutText.value\).length/)
+  assert.match(source, /quantity.value < minimum.value \|\| quantity.value > maximum.value/)
+  assert.match(source, /pending.text !== checkoutText.value/)
+  assert.match(source, /createOrder\(productId.value, count, openChests.value, draft.key\)/)
+  assert.match(source, /handoff.stage\(order.id, draft.text, count\)/)
+  assert.match(source, /handoff.sync\(own\)/)
+  assert.match(source, /uncertainCheckout.value = !!pending/)
+  assert.match(source, /onBeforeRouteLeave/)
+  assert.match(source, /handoff.dispose\(\); pending = null; checkoutText.value = ''/)
+  const helper = await readFile(new URL('../src/utils/gts-handoff.ts', import.meta.url), 'utf8')
+  assert.doesNotMatch(helper, /localStorage|sessionStorage|console\./)
+})
+
+test('RAM handoff waits for the exact paid order and PC key, then encrypts and automatically sends once', async () => {
+  const encrypted = [], sent = []
+  const handoff = createGtsHandoff(async (job, text) => { encrypted.push([job.order_id, text]); return syntheticEnvelope },
+    async (job, envelope) => { sent.push([job.order_id, envelope]) })
+  handoff.stage('paid-order', draftText, 2)
+  await handoff.sync([syntheticJob({ order_id: 'other-order' }), syntheticJob({ state: 'queued', status: 'queued', public_key: null })])
+  assert.equal(encrypted.length, 0)
+  assert.equal(sent.length, 0)
+  assert.equal(handoff.size, 1)
+  const result = await handoff.sync([syntheticJob()])
+  assert.equal(result[0].state, 'sent')
+  assert.deepEqual(encrypted, [['paid-order', draftText]])
+  assert.deepEqual(sent, [['paid-order', syntheticEnvelope]])
+  assert.equal(handoff.size, 0)
+  await handoff.sync([syntheticJob()])
+  assert.equal(sent.length, 1)
+})
+
+test('lost handoff response replays the exact same ciphertext without re-encryption', async () => {
+  let encryptions = 0
+  const sent = []
+  const handoff = createGtsHandoff(async () => { encryptions++; return syntheticEnvelope }, async (_job, envelope) => {
+    sent.push(envelope)
+    if (sent.length === 1) throw new Error('lost response')
+  })
+  handoff.stage('paid-order', draftText, 2)
+  assert.equal((await handoff.sync([syntheticJob()]))[0].state, 'error')
+  assert.equal(handoff.size, 1)
+  assert.equal((await handoff.sync([syntheticJob()]))[0].state, 'sent')
+  assert.equal(encryptions, 1)
+  assert.equal(sent[0], sent[1])
+})
+
+test('server acknowledgement erases RAM draft after ambiguous send, without sending again', async () => {
+  let sends = 0
+  const handoff = createGtsHandoff(async () => syntheticEnvelope, async () => { sends++; throw new Error('lost response') })
+  handoff.stage('paid-order', draftText, 2)
+  await handoff.sync([syntheticJob()])
+  await handoff.sync([syntheticJob({ secret_submitted: true, public_key: null })])
+  assert.equal(sends, 1)
+  assert.equal(handoff.size, 0)
+})
+
+test('changed PC key, generation or account count cannot receive a staged list', async () => {
+  for (const changed of [{ generation: 1 }, { public_key: { kty: 'RSA', n: 'different', e: 'AQAB' } }, { requested: 3 }]) {
+    let sends = 0
+    const handoff = createGtsHandoff(async () => syntheticEnvelope, async () => { sends++; throw new Error('offline') })
+    handoff.stage('paid-order', draftText, 2)
+    await handoff.sync([syntheticJob()])
+    assert.equal((await handoff.sync([syntheticJob(changed)]))[0].state, 'error')
+    assert.equal(sends, 1)
+    handoff.dispose()
+  }
+})
+
+test('handoff rejects invalid prepayment lists and clears review/closed/disposed drafts', async () => {
+  let sends = 0
+  const handoff = createGtsHandoff(async () => syntheticEnvelope, async () => { sends++ })
+  for (const [text, count] of [['user|', 1], [draftText, 1], ['alpha|x\nALPHA|y', 2]]) {
+    assert.throws(() => handoff.stage('paid-order', text, count))
+  }
+  for (const changed of [{ state: 'needs_review' }, { status: 'cancelled' }]) {
+    handoff.stage('paid-order', draftText, 2)
+    await handoff.sync([syntheticJob(changed)])
+    assert.equal(handoff.size, 0)
+  }
+  handoff.stage('paid-order', draftText, 2)
+  handoff.dispose()
+  await handoff.sync([syntheticJob()])
+  assert.equal(handoff.size, 0)
+  assert.equal(sends, 0)
+})
+
+test('overlapping refreshes cannot send twice; disposing during encryption prevents sending', async () => {
+  let release, sends = 0
+  const handoff = createGtsHandoff(() => new Promise(resolve => { release = resolve }), async () => { sends++ })
+  handoff.stage('paid-order', draftText, 2)
+  const first = handoff.sync([syntheticJob()])
+  await handoff.sync([syntheticJob()])
+  handoff.dispose()
+  release(syntheticEnvelope)
+  await first
+  assert.equal(sends, 0)
+  assert.equal(handoff.size, 0)
 })
