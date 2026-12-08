@@ -1,4 +1,5 @@
 import { parseGtsAccounts, type GtsJob } from '@/services/gts-draw.service'
+import { gtsJackpotText } from '@/utils/gts-rewards'
 
 export function buildGtsResultTxt(job: GtsJob, input: string) {
   const lines = input.split(/\r?\n/).filter(line => line.trim())
@@ -16,7 +17,7 @@ export function buildGtsResultTxt(job: GtsJob, input: string) {
       typeof jackpot !== 'number' || !Number.isSafeInteger(jackpot) || jackpot < 0) {
       throw new Error(`Tài khoản #${offset + 1} chưa có đủ kết quả để xuất file.`)
     }
-    return `${line} || Huy hiệu: ${badges} || Nổ hũ: ${jackpot}`
+    return `${line} || Huy hiệu: ${badges} || Nổ hũ: ${gtsJackpotText(account.rewards!)}`
   }).join('\r\n')
 }
 

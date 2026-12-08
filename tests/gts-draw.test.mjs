@@ -168,14 +168,15 @@ test('web displays PC monthly names verbatim as escaped text, never translates I
 
 const exportJob = (accounts, requested = 2) => ({ order_code: 'ORD-SYNTHETIC', requested, rewards: { accounts } })
 const exportAccount = (index, badges_total, jackpot_count, state = 'completed') => ({
-  index, state, papers_used: 5, rewards: { badges_total, jackpot_count },
+  index, state, papers_used: 5, rewards: { badges_total, jackpot_count,
+    rare_rewards: jackpot_count > 0 ? [{ item_id: 123, item_name: 'Phần thưởng mô phỏng', quantity: jackpot_count }] : [] },
 })
 
 test('TXT export preserves exact input lines and pairs results by original account index', async () => {
   const { buildGtsResultTxt } = await server.ssrLoadModule('/src/utils/gts-result-export.ts')
   const job = exportJob([exportAccount(2, 0, 0), exportAccount(1, 39, 2)])
   const input = ' alpha|SYNTHETIC_A|ghi chú  \r\n\r\nbeta|SYNTHETIC_B'
-  assert.equal(buildGtsResultTxt(job, input), ' alpha|SYNTHETIC_A|ghi chú   || Huy hiệu: 39 || Nổ hũ: 2\r\nbeta|SYNTHETIC_B || Huy hiệu: 0 || Nổ hũ: 0')
+  assert.equal(buildGtsResultTxt(job, input), ' alpha|SYNTHETIC_A|ghi chú   || Huy hiệu: 39 || Nổ hũ: Phần thưởng mô phỏng × 2\r\nbeta|SYNTHETIC_B || Huy hiệu: 0 || Nổ hũ: Không có')
   assert.equal(job.rewards.accounts[0].index, 2)
 })
 
@@ -194,7 +195,7 @@ test('TXT export rejects wrong lists, missing details, unfinished results and in
   for (const invalid of ['alpha|SYNTHETIC', 'alpha|one\nALPHA|two', 'alpha|\nbeta|SYNTHETIC']) {
     assert.throws(() => buildGtsResultTxt(job, invalid))
   }
-  assert.match(buildGtsResultTxt(exportJob([exportAccount(1, 3, 0, 'needs_review')], 1), 'alpha|SYNTHETIC'), /Huy hiệu: 3 \|\| Nổ hũ: 0$/)
+  assert.match(buildGtsResultTxt(exportJob([exportAccount(1, 3, 0, 'needs_review')], 1), 'alpha|SYNTHETIC'), /Huy hiệu: 3 \|\| Nổ hũ: Không có$/)
 })
 
 test('TXT export creates a UTF-8 text download locally without sending or storing the pasted list', async () => {
@@ -213,7 +214,7 @@ test('TXT export creates a UTF-8 text download locally without sending or storin
     assert.equal(blob.type, 'text/plain;charset=utf-8')
     const bytes = new Uint8Array(await blob.arrayBuffer())
     assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf])
-    assert.equal(new TextDecoder().decode(bytes), 'alpha|SYNTHETIC || Huy hiệu: 39 || Nổ hũ: 2')
+    assert.equal(new TextDecoder().decode(bytes), 'alpha|SYNTHETIC || Huy hiệu: 39 || Nổ hũ: Phần thưởng mô phỏng × 2')
     assert.equal(link.download, 'ket-qua-ORD-SYNTHETIC.txt')
     assert.equal(link.href, 'blob:synthetic')
     assert.ok(clicked && removed && attached)
@@ -234,6 +235,13 @@ test('TXT export creates a UTF-8 text download locally without sending or storin
   assert.ok(page.indexOf('<GtsResultDownload') < page.indexOf('<GtsAccountRewards'))
   assert.match(page, /gtsDrawService.exportResult\(job, auth.isAdmin\)/)
   assert.doesNotMatch(page, /GtsResultExport|Dán lại/)
+})
+test('jackpot export uses PC names and never fabricates legacy or unknown reward names', async () => {
+  const { gtsJackpotText } = await server.ssrLoadModule('/src/utils/gts-rewards.ts')
+  assert.equal(gtsJackpotText({ jackpot_count: 3, rare_rewards: [{ item_id: 11, item_name: 'Tên A', quantity: 1 }, { item_id: 22, item_name: 'Tên B', quantity: 2 }] }), 'Tên A × 1 · Tên B × 2')
+  assert.equal(gtsJackpotText({ jackpot_count: 1, rare_rewards: [{ item_id: 123456, quantity: 1 }] }), 'Chưa có tên vật phẩm × 1')
+  assert.equal(gtsJackpotText({ jackpot_count: 1 }), 'Chưa có chi tiết phần thưởng')
+  assert.equal(gtsJackpotText({ jackpot_count: 0, rare_rewards: [] }), 'Không có')
 })
 
 test('download control stays visible and explains missing archives or incomplete results', async () => {
