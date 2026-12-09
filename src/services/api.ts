@@ -50,6 +50,10 @@ const processQueue = (error: Error | null, token: string | null = null) => {
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
+    const payload = error.response?.data as { error?: { code?: string; message?: string } } | undefined
+    if (error.response?.status === 503 && payload?.error?.code === 'SITE_MAINTENANCE') {
+      window.dispatchEvent(new CustomEvent('site:maintenance', { detail: payload.error.message }))
+    }
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
 
     if (error.response?.status === 401 && !originalRequest._retry) {

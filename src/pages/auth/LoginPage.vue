@@ -5,8 +5,9 @@
         <div class="mx-auto w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center mb-3">
           <LogIn class="w-6 h-6" />
         </div>
-        <h2 class="text-2xl font-bold text-slate-900">Đăng Nhập Tài Khoản</h2>
-        <p class="mt-2 text-sm text-slate-500">
+        <h2 class="text-2xl font-bold text-slate-900">{{ maintenance.enabled ? 'Đăng nhập quản trị' : 'Đăng Nhập Tài Khoản' }}</h2>
+        <p v-if="maintenance.enabled" class="mt-2 text-sm text-amber-700">Website đang bảo trì. Chỉ tài khoản admin được truy cập.</p>
+        <p v-else class="mt-2 text-sm text-slate-500">
           Chưa có tài khoản?
           <router-link to="/register" class="font-medium text-sky-600 hover:text-sky-500">
             Đăng ký ngay
@@ -66,10 +67,12 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { authService } from '@/services/auth.service'
 import { LogIn, AlertCircle } from 'lucide-vue-next'
+import { useMaintenanceStore } from '@/stores/maintenance'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const maintenance = useMaintenanceStore()
 
 const email = ref('')
 const password = ref('')
@@ -87,7 +90,7 @@ const handleLogin = async () => {
 
     authStore.setUser(res.user, res.accessToken)
 
-    const redirect = (route.query.redirect as string) || '/'
+    const redirect = (route.query.redirect as string) || (maintenance.enabled && authStore.isAdmin ? '/admin' : '/')
     router.push(redirect)
   } catch (err: any) {
     const backendMsg = err.response?.data?.error?.message || err.response?.data?.message

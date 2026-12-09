@@ -107,6 +107,7 @@
       </header>
 
       <main class="flex-1 p-6 overflow-y-auto">
+        <p v-if="maintenance.enabled" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Website khách hàng đang bảo trì. Admin vẫn hoạt động bình thường. Bật/tắt tại Dashboard quản trị.</p>
         <router-view />
       </main>
     </div>
@@ -117,6 +118,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useMaintenanceStore } from '@/stores/maintenance'
 import BrandLogo from '@/components/common/BrandLogo.vue'
 import {
   LayoutDashboard,
@@ -131,6 +133,7 @@ import {
 } from 'lucide-vue-next'
 
 const authStore = useAuthStore()
+const maintenance = useMaintenanceStore()
 const router = useRouter()
 const route = useRoute()
 

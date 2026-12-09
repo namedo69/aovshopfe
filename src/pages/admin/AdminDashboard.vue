@@ -16,6 +16,8 @@
       </button>
     </div>
 
+    <MaintenanceControl />
+
     <!-- Stat Cards with Skeleton Loading -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <!-- Tổng tiền nạp -->
@@ -86,6 +88,7 @@ import { ref, onMounted } from 'vue'
 import { formatVND } from '@/utils/format'
 import { Banknote, ShoppingCart, Clock, RotateCcw } from 'lucide-vue-next'
 import { adminService, type AdminReportDashboard } from '@/services/admin.service'
+import MaintenanceControl from '@/components/admin/MaintenanceControl.vue'
 
 const appEnv = import.meta.env.VITE_APP_ENV || 'production'
 
