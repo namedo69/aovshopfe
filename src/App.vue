@@ -34,7 +34,7 @@ function onMaintenance(event: Event) {
 function onExpired() { void router.push({ path: '/login', query: { expired: '1' } }) }
 watch(() => [maintenance.enabled, auth.isAdmin], () => {
   if (maintenance.enabled && !auth.isAdmin) disconnectSocket()
-})
+}, { flush: 'post' })
 watch(() => route.fullPath, refreshMaintenance)
 
 onMounted(() => {
