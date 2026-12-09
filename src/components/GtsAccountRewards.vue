@@ -60,7 +60,7 @@ const visibleAccounts = computed(() => props.accounts.slice((currentPage.value -
 function itemSummary(items: GtsRewardItem[] = []) {
   return items.map(item => `${gtsRewardName(item)} × ${item.quantity}`).join(' · ')
 }
-const labels: Record<string, string> = { running: 'Đang xử lý', completed: 'Hoàn tất', needs_review: 'Cần kiểm tra' }
+const labels: Record<string, string> = { running: 'Đang xử lý', completed: 'Hoàn tất', needs_review: 'Lỗi / Cần kiểm tra' }
 const groups = [
   { key: 'observed_rewards', label: 'Vật phẩm từ vẽ' },
   { key: 'opened_chests', label: 'Rương đã mở' },

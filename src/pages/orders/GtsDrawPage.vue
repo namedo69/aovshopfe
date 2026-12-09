@@ -34,9 +34,10 @@
         <p v-if="jobsError" role="alert" class="text-sm text-rose-600">{{ jobsError }}</p>
         <p v-if="!jobs.length" class="text-sm text-slate-500">Chưa có đơn GTS.</p>
         <article v-for="job in jobs" :key="job.order_id" class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div class="flex flex-wrap justify-between gap-2"><strong class="text-sm font-mono">{{ job.order_code }}</strong><span class="text-xs text-purple-700">{{ orderLabels[job.status] || labels[job.state] || 'Đang xử lý' }}</span></div>
+          <div class="flex flex-wrap justify-between gap-2"><strong class="text-sm font-mono">{{ job.order_code }}</strong><span class="text-xs text-purple-700">{{ job.status === 'completed' && job.state === 'needs_review' ? 'Đã xử lý xong — có acc lỗi' : orderLabels[job.status] || labels[job.state] || 'Đang xử lý' }}</span></div>
           <GtsResultDownload :job="job" :busy="!!exportingId" :loading="exportingId === job.order_id" :error="exportError[job.order_id]" @download="exportResult(job)" />
           <p class="text-sm"><strong>{{ job.done }} / {{ job.requested }}</strong> tài khoản hoàn tất · {{ job.rewards.papers_used || 0 }} giấy đã vẽ</p>
+          <p v-if="job.status === 'completed' && job.state === 'needs_review'" class="text-sm text-amber-700">Đã ghi nhận đủ {{ job.requested }} tài khoản: {{ job.done }} hoàn tất, {{ job.requested - job.done }} acc lỗi/cần kiểm tra. Đơn đã đóng, PC được nhận đơn mới. Acc lỗi được giữ riêng, không tự chạy lại.</p>
           <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-purple-500" :style="{ width: `${job.done / job.requested * 100}%` }" /></div>
           <p class="text-sm">Huy hiệu nhận: <strong>{{ job.rewards.badges_total || 0 }}</strong> · Phần thưởng hiếm: <strong>{{ job.rewards.jackpot_count || 0 }}</strong></p>
           <GtsAccountRewards v-if="job.rewards.accounts?.length" :accounts="job.rewards.accounts" />
