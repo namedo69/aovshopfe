@@ -195,7 +195,18 @@ test('TXT export rejects wrong lists, missing details, unfinished results and in
   for (const invalid of ['alpha|SYNTHETIC', 'alpha|one\nALPHA|two', 'alpha|\nbeta|SYNTHETIC']) {
     assert.throws(() => buildGtsResultTxt(job, invalid))
   }
-  assert.match(buildGtsResultTxt(exportJob([exportAccount(1, 3, 0, 'needs_review')], 1), 'alpha|SYNTHETIC'), /Huy hiệu: 3 \|\| Nổ hũ: Không có$/)
+  assert.match(buildGtsResultTxt(exportJob([exportAccount(1, 3, 0, 'needs_review')], 1), 'alpha|SYNTHETIC'), /Huy hiệu: 3 \|\| Nổ hũ: Không có \|\| Trạng thái: Lỗi \/ Cần kiểm tra$/)
+})
+
+test('interrupted chunk results remain explicitly unknown in TXT and account table', async () => {
+  const { buildGtsResultTxt } = await server.ssrLoadModule('/src/utils/gts-result-export.ts')
+  const account = { ...exportAccount(1, 3, 0, 'needs_review'), outcome_unknown: true }
+  const txt = buildGtsResultTxt(exportJob([account], 1), 'alpha|SYNTHETIC|original')
+  assert.match(txt, /alpha\|SYNTHETIC\|original.*Huy hiệu: Chưa xác định.*Trạng thái: Lỗi/)
+  const { default: Component } = await server.ssrLoadModule('/src/components/GtsAccountRewards.vue')
+  const html = await renderToString(createSSRApp({ render: () => h(Component, { accounts: [account] }) }))
+  assert.match(html, /Chưa xác định kết quả cuối/)
+  assert.doesNotMatch(html, /<strong>3<\/strong>/)
 })
 
 test('TXT export creates a UTF-8 text download locally without sending or storing the pasted list', async () => {

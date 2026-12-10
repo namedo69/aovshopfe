@@ -11,13 +11,13 @@ export interface GtsRewardDetails {
   rare_rewards?: GtsRewardItem[]
 }
 export interface GtsAccountResult {
-  index: number; state: string; papers_used: number; rewards?: GtsRewardDetails
+  index: number; state: string; papers_used: number; rewards?: GtsRewardDetails; outcome_unknown?: boolean
 }
 export interface GtsJob {
   id: string
   order_id: string; order_code: string; requested: number; done: number; state: string; status: string
   generation: number; open_chests: boolean; secret_submitted?: boolean; public_key?: JsonWebKey | null
-  rewards: GtsRewardDetails & { accounts?: GtsAccountResult[] }
+  rewards: GtsRewardDetails & { accounts?: GtsAccountResult[]; outcome_unknown_accounts?: number }
   export_available?: boolean
   engine_stopped?: boolean
 }

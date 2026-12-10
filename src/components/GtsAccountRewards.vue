@@ -17,8 +17,9 @@
           <tr v-for="account in visibleAccounts" :key="account.index" class="align-top even:bg-slate-50 hover:bg-purple-50/50">
             <th scope="row" class="px-3 py-2 font-mono font-semibold text-slate-800 whitespace-nowrap">#{{ account.index }}</th>
             <td class="px-3 py-2 whitespace-nowrap"><span :class="account.state === 'completed' ? 'text-emerald-700' : account.state === 'needs_review' ? 'text-amber-700' : 'text-purple-700'">{{ labels[account.state] || account.state }}</span></td>
-            <td class="px-3 py-2 text-right tabular-nums">{{ account.papers_used }}</td>
-            <template v-if="account.rewards">
+            <td class="px-3 py-2 text-right tabular-nums">{{ account.outcome_unknown ? `≥ ${account.papers_used}` : account.papers_used }}</td>
+            <td v-if="account.outcome_unknown" colspan="5" class="px-3 py-2 text-amber-700">Chưa xác định kết quả cuối — gián đoạn xử lý, không tự chạy lại. Số giấy là phần đã ghi nhận.</td>
+            <template v-else-if="account.rewards">
               <td class="px-3 py-2 text-right tabular-nums whitespace-nowrap" :title="`Từ vẽ: ${account.rewards.badges_from_draw || 0}; từ rương: ${account.rewards.badges_from_chests || 0}`">
                 <strong>{{ account.rewards.badges_total || 0 }}</strong>
                 <span class="text-slate-400"> ({{ account.rewards.badges_from_draw || 0 }}+{{ account.rewards.badges_from_chests || 0 }})</span>

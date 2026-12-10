@@ -12,12 +12,15 @@ export function buildGtsResultTxt(job: GtsJob, input: string) {
   return lines.map((line, offset) => {
     const account = results.get(offset + 1)
     const badges = account?.rewards?.badges_total, jackpot = account?.rewards?.jackpot_count
+    if (account?.state === 'needs_review' && account.outcome_unknown) {
+      return `${line} || Huy hiệu: Chưa xác định || Nổ hũ: Chưa xác định || Trạng thái: Lỗi — mất kết quả PC, không tự chạy lại`
+    }
     if (!account || !['completed', 'needs_review'].includes(account.state) ||
       typeof badges !== 'number' || !Number.isSafeInteger(badges) || badges < 0 ||
       typeof jackpot !== 'number' || !Number.isSafeInteger(jackpot) || jackpot < 0) {
       throw new Error(`Tài khoản #${offset + 1} chưa có đủ kết quả để xuất file.`)
     }
-    return `${line} || Huy hiệu: ${badges} || Nổ hũ: ${gtsJackpotText(account.rewards!)}`
+    return `${line} || Huy hiệu: ${badges} || Nổ hũ: ${gtsJackpotText(account.rewards!)}${account.state === 'needs_review' ? ' || Trạng thái: Lỗi / Cần kiểm tra' : ''}`
   }).join('\r\n')
 }
 
