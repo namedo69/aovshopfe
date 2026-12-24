@@ -14,9 +14,32 @@ export interface BuffLikeJob {
   can_delete?: boolean
   engine_status?: string
   engine_message?: string
+  dispatch_provider?: 'pc' | 'partner'
+  engine_stopped?: boolean
+}
+
+export interface BuffHotScout {
+  targetName: string | number | null
+  uid: string | number | null
+  currentHot: string | number | null
+  dailyLimit: string | number | null
+  remainingToday: string | number | null
+  checked: boolean
 }
 
 export const buffLikeService = {
+  async scout(targetName: string): Promise<BuffHotScout> {
+    return (await apiClient.post<BuffHotScout>('/buff-hot/scout', { targetName })).data
+  },
+
+  async partnerBalance(): Promise<{ balance: number; discountPercent: number; active: boolean }> {
+    return (await apiClient.get('/buff-hot/balance')).data
+  },
+
+  async cancelOrder(orderId: string): Promise<void> {
+    await apiClient.post(`/buff-hot/${encodeURIComponent(orderId)}/cancel`)
+  },
+
   async getJobs(admin = false): Promise<BuffLikeJob[]> {
     const res = await apiClient.get<BuffLikeJob[]>(admin ? '/admin/buff-like/jobs' : '/buff-like/jobs')
     return res.data

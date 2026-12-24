@@ -102,6 +102,8 @@ test('customer progress hides engine diagnostics while admin retains operational
       targetName: '', quantity: 1, minimum: 1, maximum: 100, customerNote: '', selected: null,
       message: '', messageIsError: false, loadingJobs: false, loadedJobs: true, jobsError: '',
       actionJob: null, labels: { needs_review: 'Cần kiểm tra' }, orderLabels: {},
+      scouting: false, scoutResult: null, scoutError: '', partnerWallet: null, partnerWalletError: '',
+      scoutTarget() {}, cancelJob() {},
       jobs: [{ order_id: 'synthetic', order_code: 'SYNTHETIC', target_name: 'Nhân vật',
         status: 'processing', state: 'needs_review', done: 20, requested: 100,
         engine_message: 'SYNTHETIC_INTERNAL_DIAGNOSTIC', engine_status: 'missing',
@@ -127,4 +129,16 @@ test('customer order pages show service progress instead of implementation descr
     const source = await readFile(new URL(`../src/pages/orders/${file}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /\bPC\b|engine_message|engine_status|Cần kiểm tra engine|mã hóa/)
   }
+})
+
+test('scout, partner balance and cancellation go through authenticated shop APIs, never external URLs', async () => {
+  await buffLikeService.scout('Nhân vật')
+  assert.equal(calls.at(-1).url, '/buff-hot/scout')
+  assert.deepEqual(JSON.parse(calls.at(-1).data), { targetName: 'Nhân vật' })
+  await buffLikeService.partnerBalance()
+  assert.equal(calls.at(-1).url, '/buff-hot/balance')
+  await buffLikeService.cancelOrder('order-1')
+  assert.equal(calls.at(-1).url, '/buff-hot/order-1/cancel')
+  assert.equal(calls.at(-1).method, 'post')
+  for (const config of calls) assert.doesNotMatch(`${config.url} ${config.data || ''}`, /VUA_PARTNER_|api_key|aovchungsuc\.site/)
 })
