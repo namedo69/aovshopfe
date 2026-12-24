@@ -55,10 +55,7 @@
           <h2 class="font-bold text-slate-900">{{ auth.isAdmin ? 'Tất cả đơn buff like' : 'Đơn buff like của bạn' }}</h2>
           <button type="button" @click="loadJobs" :disabled="loadingJobs" class="text-xs font-semibold text-orange-600 disabled:opacity-50 cursor-pointer">Làm mới</button>
         </div>
-        <div v-if="auth.isAdmin" class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
-          <template v-if="partnerWallet"><div>Ví đối tác: <strong>{{ formatVND(partnerWallet.balance) }}</strong> · Chiết khấu: <strong>{{ partnerWallet.discountPercent }}%</strong></div><p v-if="partnerWallet.balance <= 0 || !partnerWallet.active" class="text-amber-700">Dịch vụ chưa đủ điều kiện nhận đơn mới. Kiểm tra/nạp ví đối tác.</p></template>
-          <p v-else>{{ partnerWalletError || 'Đang kiểm tra ví đối tác...' }}</p>
-        </div>
+        <p class="text-xs text-slate-400">Tiến độ tự động cập nhật. Dữ liệu có thể trễ khoảng 15–30 giây.</p>
         <p v-if="jobsError" role="alert" class="text-rose-600 text-sm">{{ jobsError }}</p>
         <p v-if="!loadedJobs && loadingJobs" role="status" class="text-sm text-slate-500">Đang tải tiến độ...</p>
         <p v-else-if="loadedJobs && !jobs.length" class="text-sm text-slate-500">Chưa có đơn buff like.</p>
@@ -70,6 +67,7 @@
           <div class="font-bold text-slate-800 break-words">{{ job.target_name }}</div>
           <div class="flex justify-between text-xs text-slate-500"><span>{{ job.done.toLocaleString('vi-VN') }} / {{ job.requested.toLocaleString('vi-VN') }} like</span><span>{{ jobPercent(job) }}%</span></div>
           <progress :value="job.done" :max="job.requested || 1" :aria-label="`Tiến độ đơn ${job.order_code}`" class="w-full h-2 accent-orange-600"></progress>
+          <p v-if="job.updated_at" class="text-xs text-slate-400">Cập nhật: {{ formatDate(job.updated_at) }}</p>
           <div v-if="auth.isAdmin && job.engine_message" :class="['rounded-lg border p-3 whitespace-pre-wrap break-words text-xs', job.state === 'needs_review' ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-200 bg-slate-50 text-slate-600']">
             <strong>Phản hồi engine{{ job.engine_status ? ` (${job.engine_status})` : '' }}:</strong> {{ job.engine_message }}
           </div>
@@ -94,7 +92,7 @@ import { productService } from '@/services/product.service'
 import { buffLikeService, type BuffLikeJob, type BuffHotScout } from '@/services/buff-like.service'
 import { walletService } from '@/services/wallet.service'
 import { useAuthStore } from '@/stores/auth'
-import { formatVND } from '@/utils/format'
+import { formatVND, formatDate } from '@/utils/format'
 import type { Product } from '@/types'
 
 const auth = useAuthStore()
@@ -106,7 +104,6 @@ const productsError = ref(''), message = ref(''), messageIsError = ref(false)
 const jobs = ref<BuffLikeJob[]>([]), jobsError = ref(''), loadingJobs = ref(false), loadedJobs = ref(false)
 const actionJob = ref<string | null>(null)
 const scouting = ref(false), scoutResult = ref<BuffHotScout | null>(null), scoutError = ref('')
-const partnerWallet = ref<Awaited<ReturnType<typeof buffLikeService.partnerBalance>> | null>(null), partnerWalletError = ref('')
 const selected = computed(() => products.value.find(p => p.id === productId.value))
 const minimum = computed(() => selected.value?.minQuantity ?? 1)
 const maximum = computed(() => Math.min(selected.value?.maxQuantity ?? 1, 10000, Math.floor(1000000 / (selected.value?.likesPerItem || 1))))
@@ -128,12 +125,6 @@ async function scoutTarget() {
   try { scoutResult.value = await buffLikeService.scout(targetName.value.trim()) }
   catch (err: any) { scoutError.value = err.response?.data?.error?.message || 'Không quét được hồ sơ. Vui lòng thử lại.' }
   finally { scouting.value = false }
-}
-
-async function loadPartnerWallet() {
-  if (!auth.isAdmin) return
-  try { partnerWallet.value = await buffLikeService.partnerBalance(); partnerWalletError.value = '' }
-  catch { partnerWalletError.value = 'Không tải được số dư đối tác.' }
 }
 
 async function loadJobs() {
@@ -204,7 +195,7 @@ onMounted(async () => {
     productId.value = products.value.find(p => p.id === route.query.product)?.id || products.value[0]?.id || ''
   } catch { productsError.value = 'Không tải được gói dịch vụ. Vui lòng thử lại sau.' }
   finally { loadingProducts.value = false }
-  await Promise.all([loadJobs(), loadPartnerWallet()])
+  await loadJobs()
   timer = setInterval(loadJobs, 5000)
 })
 onUnmounted(() => { if (timer) clearInterval(timer) })

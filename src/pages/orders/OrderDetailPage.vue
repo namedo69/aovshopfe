@@ -50,11 +50,13 @@
         <router-link to="/gts" class="block text-purple-700 font-semibold mt-2">Xem tiến độ & phần thưởng →</router-link>
       </div>
       <div v-if="isBuffLike" class="bg-orange-50 border border-orange-200 rounded-2xl p-5 space-y-2 text-sm">
-        <div class="flex justify-between gap-3"><strong class="text-orange-800">AutoBuff độ hot</strong><router-link to="/buff-like" class="text-orange-700 font-semibold">Xem tiến độ →</router-link></div>
+        <div class="flex flex-wrap justify-between gap-3"><strong class="text-orange-800">AutoBuff độ hot</strong><div class="flex gap-3"><button type="button" @click="pollLiveProgress" :disabled="refreshingProgress" class="text-orange-700 font-semibold disabled:opacity-50 cursor-pointer">{{ refreshingProgress ? 'Đang cập nhật...' : 'Làm mới tiến độ' }}</button><router-link to="/buff-like" class="text-orange-700 font-semibold">Tất cả đơn →</router-link></div></div>
         <template v-if="order.buffLikeFeedback">
           <p>{{ order.buffLikeFeedback.done.toLocaleString('vi-VN') }} / {{ order.buffLikeFeedback.requested.toLocaleString('vi-VN') }} like</p>
           <progress :value="order.buffLikeFeedback.done" :max="order.buffLikeFeedback.requested || 1" aria-label="Tiến độ buff like" class="w-full accent-orange-600"></progress>
         </template>
+        <p class="text-xs text-slate-500">Tiến độ tự động cập nhật; dữ liệu có thể trễ khoảng 15–30 giây.</p>
+        <p v-if="progressError" role="alert" class="text-xs text-rose-600">{{ progressError }}</p>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
         <h2 class="text-base font-bold text-slate-800 mb-6">Tiến Trình Đơn Hàng</h2>
@@ -276,13 +278,18 @@ const { subscribeOrder, onOrderProgress, onGroupChestItemResult } = useSocket()
 // Fallback polling (only if WS is not delivering updates)
 let liveTimer: any = null
 let lastWSUpdate = 0
+const refreshingProgress = ref(false)
+const progressError = ref('')
 
 const pollLiveProgress = async () => {
+  if (refreshingProgress.value) return
   if (!isBuffLike.value && Date.now() - lastWSUpdate < 8_000) return
   if (!order.value || ['completed', 'cancelled', 'refunded', 'failed'].includes(order.value.status)) {
     if (liveTimer) clearInterval(liveTimer)
     return
   }
+  refreshingProgress.value = true
+  progressError.value = ''
   try {
     if (isBuffLike.value) {
       order.value = await orderService.getOrderByCode(orderCode)
@@ -304,8 +311,8 @@ const pollLiveProgress = async () => {
       if (liveTimer) clearInterval(liveTimer)
     }
   } catch {
-    // Ignore transient polling errors
-  }
+    if (isBuffLike.value) progressError.value = 'Chưa tải được tiến độ mới. Số liệu đang hiển thị là lần cập nhật gần nhất.'
+  } finally { refreshingProgress.value = false }
 }
 
 onMounted(async () => {

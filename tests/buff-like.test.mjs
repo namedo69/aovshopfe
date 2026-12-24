@@ -102,7 +102,7 @@ test('customer progress hides engine diagnostics while admin retains operational
       targetName: '', quantity: 1, minimum: 1, maximum: 100, customerNote: '', selected: null,
       message: '', messageIsError: false, loadingJobs: false, loadedJobs: true, jobsError: '',
       actionJob: null, labels: { needs_review: 'Cần kiểm tra' }, orderLabels: {},
-      scouting: false, scoutResult: null, scoutError: '', partnerWallet: null, partnerWalletError: '',
+      scouting: false, scoutResult: null, scoutError: '',
       scoutTarget() {}, cancelJob() {},
       jobs: [{ order_id: 'synthetic', order_code: 'SYNTHETIC', target_name: 'Nhân vật',
         status: 'processing', state: 'needs_review', done: 20, requested: 100,
@@ -118,10 +118,41 @@ test('customer progress hides engine diagnostics while admin retains operational
   assert.match(customer, /Cần kiểm tra/)
   assert.match(customer, /liên hệ hỗ trợ, không đặt lại đơn/)
   assert.doesNotMatch(customer, /\bPC\b|engine|backend|SYNTHETIC_INTERNAL_DIAGNOSTIC|chạy bù/i)
+  assert.doesNotMatch(customer, /Ví đối tác|Chiết khấu:/i)
   const admin = await htmlFor(true)
   assert.match(admin, /SYNTHETIC_INTERNAL_DIAGNOSTIC/)
   assert.match(admin, /Engine mất lịch sử đơn/)
   assert.match(admin, /Xác nhận &amp; chạy bù/)
+  assert.doesNotMatch(admin, /Ví đối tác|Chiết khấu:/i)
+})
+
+test('ordering page neither displays nor requests internal partner finances for any role', async () => {
+  const source = await readFile(new URL('../src/pages/orders/BuffLikePage.vue', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /partnerWallet|partnerBalance|loadPartnerWallet|Ví đối tác|discountPercent|\/buff-hot\/balance/i)
+  assert.equal('partnerBalance' in buffLikeService, false)
+  // Customer wallet and tier pricing must remain unchanged.
+  assert.match(source, /auth\.userBalance/)
+  assert.match(source, /auth\.userTierDiscount/)
+})
+
+test('maps confirmed delivered likes for running orders without substituting profile totals', () => {
+  const order = mapBackendOrder({ id: 'o1', status: 'processing', items: [],
+    buff_like_feedback: { state: 'running', done: 372, requested: 19000 } })
+  assert.equal(order.buffLikeFeedback.done, 372)
+  assert.equal(order.buffLikeFeedback.requested, 19000)
+  assert.equal(order.status, 'processing')
+})
+
+test('Buff Hot pages retain automatic progress refresh and show freshness/error information', async () => {
+  const page = await readFile(new URL('../src/pages/orders/BuffLikePage.vue', import.meta.url), 'utf8')
+  assert.match(page, /setInterval\(loadJobs, 5000\)/)
+  assert.match(page, /job\.updated_at/)
+  assert.match(page, /15–30 giây/)
+  const detail = await readFile(new URL('../src/pages/orders/OrderDetailPage.vue', import.meta.url), 'utf8')
+  assert.match(detail, /Làm mới tiến độ/)
+  assert.match(detail, /order\.value = await orderService\.getOrderByCode\(orderCode\)/)
+  assert.match(detail, /setInterval\(pollLiveProgress, 8_000\)/)
+  assert.match(detail, /Số liệu đang hiển thị là lần cập nhật gần nhất/)
 })
 
 test('customer order pages show service progress instead of implementation descriptions', async () => {
@@ -131,12 +162,10 @@ test('customer order pages show service progress instead of implementation descr
   }
 })
 
-test('scout, partner balance and cancellation go through authenticated shop APIs, never external URLs', async () => {
+test('scout and cancellation go through authenticated shop APIs, never external URLs', async () => {
   await buffLikeService.scout('Nhân vật')
   assert.equal(calls.at(-1).url, '/buff-hot/scout')
   assert.deepEqual(JSON.parse(calls.at(-1).data), { targetName: 'Nhân vật' })
-  await buffLikeService.partnerBalance()
-  assert.equal(calls.at(-1).url, '/buff-hot/balance')
   await buffLikeService.cancelOrder('order-1')
   assert.equal(calls.at(-1).url, '/buff-hot/order-1/cancel')
   assert.equal(calls.at(-1).method, 'post')

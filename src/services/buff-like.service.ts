@@ -16,6 +16,7 @@ export interface BuffLikeJob {
   engine_message?: string
   dispatch_provider?: 'pc' | 'partner'
   engine_stopped?: boolean
+  updated_at?: string
 }
 
 export interface BuffHotScout {
@@ -30,10 +31,6 @@ export interface BuffHotScout {
 export const buffLikeService = {
   async scout(targetName: string): Promise<BuffHotScout> {
     return (await apiClient.post<BuffHotScout>('/buff-hot/scout', { targetName })).data
-  },
-
-  async partnerBalance(): Promise<{ balance: number; discountPercent: number; active: boolean }> {
-    return (await apiClient.get('/buff-hot/balance')).data
   },
 
   async cancelOrder(orderId: string): Promise<void> {

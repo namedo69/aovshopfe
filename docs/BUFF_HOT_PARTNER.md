@@ -4,8 +4,9 @@ Trang sử dụng: `/buff-like`, file `src/pages/orders/BuffLikePage.vue`.
 
 - Nút quét hồ sơ/hạn mức miễn phí bằng tên ingame hoặc UID.
 - Đặt gói qua checkout hiện hữu; backend tự quét lại trước khi trừ tiền.
-- Ví đối tác/chiết khấu chỉ hiển thị admin; ví khách và giá bán vẫn theo shop.
+- Không hiển thị hoặc gọi lấy ví/chiết khấu đối tác trên trang đặt đơn, kể cả khi admin đăng nhập. Backend vẫn kiểm tra nội bộ; ví khách và giá bán vẫn theo shop.
 - Tiến độ lấy từ backend mỗi 5 giây; backend tra cứu đối tác mỗi tối thiểu 15 giây/đơn.
+- Trang đơn hiển thị số hot đã chạy/tổng yêu cầu, phần trăm và thời điểm cập nhật. Chi tiết đơn có nút làm mới; lỗi tải không bị hiển thị nhầm thành tiến độ 0.
 - Khách chỉ hủy được đơn của mình; admin có thể yêu cầu hủy mọi đơn API.
 - Hủy/chạy thiếu chưa tự hoàn tiền. Hiển thị chờ đối soát, không tự chạy bù.
 - Đơn PC cũ giữ luồng cũ. Không sửa trang `/tlt` chưa commit.
