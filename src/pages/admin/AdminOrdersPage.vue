@@ -429,7 +429,8 @@
           </div>
           <div v-if="selectedOrder?.buffLikeFeedback" class="p-3 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900 space-y-3">
             <p class="font-semibold">Đối soát đơn Buff Like</p>
-            <p>Web không tự dừng engine. Hãy dừng đơn trong engine và kiểm tra kết quả trước khi xác nhận. Không dùng nút “Dừng nhận” để thay cho dừng engine.</p>
+            <p v-if="selectedOrder.buffLikeFeedback.dispatch_provider === 'partner'">Đơn qua API: nếu đối tác đã nhận đơn, hãy hủy tại trang Buff Hot và xác nhận đã dừng trước khi hoàn tiền. Nếu đơn chưa từng được xác nhận, tiến độ 0 và không tồn tại bên đối tác, dùng xác nhận đối soát bên dưới.</p>
+            <p v-else>Web không tự dừng engine. Hãy dừng đơn trong engine và kiểm tra kết quả trước khi xác nhận. Không dùng nút “Dừng nhận” để thay cho dừng engine.</p>
             <p>Tiến độ đã ghi nhận: {{ selectedOrder.buffLikeFeedback.done }}/{{ selectedOrder.buffLikeFeedback.requested }} like.</p>
             <label class="block">
               <span class="block mb-1 font-semibold">Số like thực tế đã đối soát</span>
@@ -441,7 +442,12 @@
             <p v-else>Chỉ hoàn thành khi đã đối soát đủ {{ selectedOrder.buffLikeFeedback.requested }} like.</p>
             <label class="flex items-start gap-2 cursor-pointer">
               <input v-model="buffEngineStopped" type="checkbox" required class="mt-0.5" />
-              <span>Tôi đã kiểm tra engine của đơn này đã dừng, không còn lệnh đang chạy/chờ gửi, và xác nhận số like thực tế ở trên.</span>
+              <span v-if="selectedOrder.buffLikeFeedback.dispatch_provider === 'partner'">Tôi đã kiểm tra đơn đã dừng hoặc không tồn tại bên đối tác, không còn lệnh đang chạy/chờ gửi, và xác nhận số like thực tế ở trên.</span>
+              <span v-else>Tôi đã kiểm tra engine của đơn này đã dừng, không còn lệnh đang chạy/chờ gửi, và xác nhận số like thực tế ở trên.</span>
+            </label>
+            <label v-if="canReconcileMissingPartner" class="flex items-start gap-2 cursor-pointer">
+              <input v-model="buffPartnerNotFound" type="checkbox" required class="mt-0.5" />
+              <span>Tôi đã đối soát đúng tài khoản đối tác và xác nhận không có đơn này, chưa chạy hot. Backend sẽ kiểm tra lại trước khi hoàn toàn bộ tiền; lỗi mạng/API không được coi là đơn không tồn tại.</span>
             </label>
           </div>
 
@@ -583,6 +589,13 @@ const targetStatus = ref<string>('completed')
 const actionReason = ref('')
 const buffConfirmedDone = ref(0)
 const buffEngineStopped = ref(false)
+const buffPartnerNotFound = ref(false)
+const canReconcileMissingPartner = computed(() => {
+  const feedback = selectedOrder.value?.buffLikeFeedback
+  return modalAction.value === 'refund_direct' && selectedOrder.value?.status === 'queued' &&
+    feedback?.dispatch_provider === 'partner' && feedback.engine_stopped === false &&
+    feedback.state === 'needs_review' && feedback.done === 0
+})
 const gtsEngineStopped = ref(false)
 const gtsResolutionValid = computed(() => {
   const feedback = selectedOrder.value?.gtsDrawFeedback
@@ -592,7 +605,7 @@ const gtsResolutionValid = computed(() => {
 const buffResolutionValid = computed(() => {
   const feedback = selectedOrder.value?.buffLikeFeedback
   if (!feedback) return true
-  return buffEngineStopped.value && Number.isInteger(feedback.generation) &&
+  return buffEngineStopped.value && (!canReconcileMissingPartner.value || buffPartnerNotFound.value) && Number.isInteger(feedback.generation) &&
     Number.isInteger(buffConfirmedDone.value) && buffConfirmedDone.value >= feedback.done &&
     buffConfirmedDone.value <= feedback.requested &&
     (modalAction.value === 'refund_direct' || buffConfirmedDone.value === feedback.requested)
@@ -862,6 +875,7 @@ onUnmounted(() => {
 
 const prepareOrderAction = async (order: Order): Promise<boolean> => {
   buffEngineStopped.value = false
+  buffPartnerNotFound.value = false
   gtsEngineStopped.value = false
   try {
     // Refresh progress + fencing generation before operator reconciliation.
@@ -892,6 +906,10 @@ const openRefundDirectModal = async (order: Order) => {
   modalAction.value = 'refund_direct'
   actionReason.value = selectedOrder.value?.gtsDrawFeedback
     ? 'Đã đối soát và dừng PC GTS, đóng đơn và hoàn toàn bộ tiền vào ví khách'
+    : canReconcileMissingPartner.value
+    ? 'Đã đối soát đúng tài khoản đối tác: không có đơn, chưa chạy hot; đóng đơn và hoàn toàn bộ tiền vào ví khách'
+    : selectedOrder.value?.buffLikeFeedback?.dispatch_provider === 'partner'
+    ? 'Đã đối soát và xác nhận đơn đối tác đã dừng, hoàn toàn bộ tiền vào ví khách'
     : selectedOrder.value?.buffLikeFeedback
     ? 'Đã đối soát và dừng engine Buff Like, hoàn toàn bộ tiền vào ví khách'
     : 'Code sự kiện không hợp lệ hoặc hết hạn, hoàn tiền vào ví'
@@ -912,6 +930,7 @@ const handleConfirmAction = async () => {
       await buffLikeService.resolveOrder(selectedOrder.value.id, {
         action, generation: selectedOrder.value.buffLikeFeedback.generation!,
         confirmedDone: buffConfirmedDone.value, oldEngineStopped: true, reason: actionReason.value.trim(),
+        ...(canReconcileMissingPartner.value && buffPartnerNotFound.value ? { partnerNotFoundConfirmed: true as const } : {}),
       })
       showAlert(action === 'refunded'
         ? `Đã đóng đơn và hoàn ${formatVND(selectedOrder.value.finalAmount)} vào ví khách!`

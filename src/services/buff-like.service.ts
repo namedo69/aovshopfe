@@ -55,7 +55,7 @@ export const buffLikeService = {
   },
 
   async resolveOrder(orderId: string, data: { action: 'completed' | 'refunded'; generation: number;
-    confirmedDone: number; oldEngineStopped: true; reason: string }): Promise<void> {
+    confirmedDone: number; oldEngineStopped: true; partnerNotFoundConfirmed?: true; reason: string }): Promise<void> {
     await apiClient.post(`/admin/buff-like/${encodeURIComponent(orderId)}/resolve`, data)
   },
 

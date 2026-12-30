@@ -91,6 +91,19 @@ test('preserves generation for admin resolution', () => {
   assert.equal(order.buffLikeFeedback.generation, 4)
 })
 
+test('missing partner reconciliation sends explicit confirmation through the atomic admin endpoint', async () => {
+  const body = { action: 'refunded', generation: 0, confirmedDone: 0, oldEngineStopped: true,
+    partnerNotFoundConfirmed: true, reason: 'Checked correct partner account: order absent and no delivery' }
+  await buffLikeService.resolveOrder('missing-order', body)
+  assert.equal(calls.at(-1).url, '/admin/buff-like/missing-order/resolve')
+  assert.deepEqual(JSON.parse(calls.at(-1).data), body)
+  const source = await readFile(new URL('../src/pages/admin/AdminOrdersPage.vue', import.meta.url), 'utf8')
+  assert.match(source, /v-model="buffPartnerNotFound"/)
+  assert.match(source, /!canReconcileMissingPartner.value \|\| buffPartnerNotFound.value/)
+  assert.match(source, /buffPartnerNotFound.value = false/)
+  assert.match(source, /partnerNotFoundConfirmed: true/)
+})
+
 test('customer progress hides engine diagnostics while admin retains operational warnings', async () => {
   const source = await readFile(new URL('../src/pages/orders/BuffLikePage.vue', import.meta.url), 'utf8')
   const { descriptor } = parse(source)

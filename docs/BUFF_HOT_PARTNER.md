@@ -22,3 +22,11 @@ npm run build
 ```
 
 Tài liệu backend: `F:/avpshopbe/backend/docs/BUFF_HOT_PARTNER.md`.
+
+## Đối soát đơn không tồn tại bên đối tác (30/12/2026)
+
+- Admin mở **Lỗi & Hoàn Tiền** trong danh sách đơn. Với đơn API còn `queued`, tiến độ 0 và `needs_review`, có checkbox riêng xác nhận đã đối soát đúng tài khoản đối tác và đơn không tồn tại/chưa chạy hot.
+- FE gửi `partnerNotFoundConfirmed: true` cùng generation, số hot xác nhận, lý do và xác nhận dừng trong **một** request `/admin/buff-like/:id/resolve`.
+- Backend chỉ chấp nhận trường hợp chưa từng có mã đơn đối tác, reference khớp mã shop, tài khoản đối tác active và tra cứu mới trả 404 hợp lệ. Không coi timeout/HTML/5xx là không có đơn.
+- Backend đóng đơn và hoàn toàn bộ tiền thực thu vào ví khách trong transaction có audit; retry không hoàn lần hai. Không tự gửi lại đơn.
+- Checkbox được reset mỗi lần chọn đơn; không thay đổi luồng PC hoặc cho khách tự xác nhận không tồn tại.
